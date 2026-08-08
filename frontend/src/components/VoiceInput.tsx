@@ -64,34 +64,99 @@ export const VoiceInput: React.FC<VoiceInputProps> = ({ language, onExtracted })
 
   const toggleListening = () => {
     setErrorMsg(null);
-    const rec = recognitionRef.current;
-    if (!rec) {
+
+    if (isListening) {
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.stop();
+        } catch (e) {
+          console.warn('Error stopping recognition:', e);
+        }
+      }
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SpeechRecognition) {
       setErrorMsg(
         language === 'hi'
-          ? 'इस ब्राउज़र में स्पीच रिकग्निशन समर्थित नहीं है। नीचे टेक्स्ट बॉक्स या क्विक सैंपल का उपयोग करें।'
-          : 'Speech recognition is not supported in this browser. Use Chrome/Edge or type in the box below.'
+          ? 'इस ब्राउज़र में स्पीच रिकग्निशन समर्थित नहीं है। नीचे दिए गए फ़ील्ड में टाइप करें या क्विक सैंपल चुनें।'
+          : 'Speech recognition is not supported in this browser. Please use Chrome/Edge or type below.'
       );
       return;
     }
 
-    if (isListening) {
-      try {
-        rec.stop();
-      } catch (e) {
-        console.warn(e);
-      }
-      setIsListening(false);
-    } else {
-      try {
-        setTranscript('');
-        setExtractedData(null);
-        rec.start();
+    try {
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = language === 'hi' ? 'hi-IN' : 'en-US';
+
+      rec.onstart = () => {
         setIsListening(true);
-      } catch (e) {
-        console.error('Error starting recognition:', e);
+        setErrorMsg(null);
+      };
+
+      rec.onresult = (event: any) => {
+        let currentTranscript = '';
+        for (let i = 0; i < event.results.length; i++) {
+          currentTranscript += event.results[i][0].transcript + ' ';
+        }
+        const text = currentTranscript.trim();
+        if (text) {
+          setTranscript(text);
+          parseTranscript(text);
+        }
+      };
+
+      rec.onerror = (e: any) => {
+        console.warn('Speech recognition error:', e);
         setIsListening(false);
-        setErrorMsg(language === 'hi' ? 'माइक्रोफ़ोन शुरू करने में समस्या। नीचे लिखकर प्रयास करें।' : 'Could not start microphone. You can type your notes below.');
-      }
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          setErrorMsg(
+            language === 'hi'
+              ? '🔒 माइक्रोफ़ोन अनुमति अस्वीकृत। ब्राउज़र बार में माइक्रोफ़ोन की अनुमति दें या नीचे टाइप करें।'
+              : '🔒 Microphone access denied. Allow mic permission in browser URL bar or type below.'
+          );
+        } else if (e.error === 'no-speech') {
+          setErrorMsg(
+            language === 'hi'
+              ? 'कोई आवाज़ नहीं मिली। कृपया स्पष्ट बोलें या नीचे टाइप करें।'
+              : 'No speech detected. Please speak clearly into your mic or type below.'
+          );
+        } else if (e.error === 'network') {
+          setErrorMsg(
+            language === 'hi'
+              ? 'नेटवर्क त्रुटि (गूगल स्पीच सेवा)। आप नीचे मेडिकल नोट्स टाइप कर सकते हैं।'
+              : 'Network error connecting to Speech Service. You can type notes directly below.'
+          );
+        } else {
+          setErrorMsg(
+            language === 'hi'
+              ? `वॉइस त्रुटि (${e.error || 'अज्ञात'})। आप नीचे टाइप कर सकते हैं।`
+              : `Voice error (${e.error || 'unknown'}). You can type your notes directly below.`
+          );
+        }
+      };
+
+      rec.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = rec;
+      rec.start();
+      setIsListening(true);
+      setTranscript('');
+      setExtractedData(null);
+    } catch (e: any) {
+      console.error('Error initializing fresh SpeechRecognition:', e);
+      setIsListening(false);
+      setErrorMsg(
+        language === 'hi'
+          ? 'माइक्रोफ़ोन शुरू करने में समस्या। कृपया नीचे लिखकर प्रयास करें।'
+          : 'Could not start microphone. You can type your notes directly in the box below.'
+      );
     }
   };
 
