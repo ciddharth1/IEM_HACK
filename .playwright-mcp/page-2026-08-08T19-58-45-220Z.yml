@@ -1,0 +1,46 @@
+- generic [ref=f1e3]:
+  - banner [ref=f1e4]:
+    - generic [ref=f1e9]:
+      - heading "SwasthyaSetu AI" [level=1] [ref=f1e10]
+      - generic [ref=f1e11]: ग्रामीण स्वास्थ्य साथी
+    - generic [ref=f1e12]:
+      - button "🇮🇳 हिंदी" [ref=f1e13] [cursor=pointer]
+      - generic [ref=f1e14]: ऑनलाइन
+      - generic [ref=f1e50]:
+        - generic [ref=f1e51]:
+          - generic [ref=f1e52]: asha
+          - generic [ref=f1e53]: ASHA
+        - button "Logout" [ref=f1e54] [cursor=pointer]
+  - main [ref=f1e58]:
+    - generic [ref=f1e264]:
+      - generic [ref=f1e266]:
+        - generic [ref=f1e267]: Step 2 of 4
+        - generic [ref=f1e268]: 2. लैब परीक्षण मान
+      - generic [ref=f1e271]:
+        - generic [ref=f1e312]:
+          - heading "रक्त एवं प्रयोगशाला परीक्षण मान" [level=2] [ref=f1e313]
+          - generic [ref=f1e317]:
+            - generic [ref=f1e318]:
+              - generic [ref=f1e319]: हीमोग्लोबिन Hemoglobin (g/dL)
+              - spinbutton [ref=f1e320]: "9.8"
+              - text: ⚠️ Anemia threshold (<11 g/dL)
+            - generic [ref=f1e321]:
+              - generic [ref=f1e322]: फास्टिंग शुगर FBS (mg/dL)
+              - spinbutton [ref=f1e323]: "135"
+              - text: ⚠️ Diabetic threshold (≥126 mg/dL)
+          - generic [ref=f1e324]:
+            - generic [ref=f1e325]:
+              - generic [ref=f1e326]: HbA1c (%)
+              - spinbutton [ref=f1e327]: "6.8"
+            - generic [ref=f1e328]:
+              - generic [ref=f1e329]: कुल कोलेस्ट्रॉल Cholesterol (mg/dL)
+              - spinbutton [ref=f1e330]: "210"
+        - generic [ref=f1e307]:
+          - button "पिछला" [ref=f1e331] [cursor=pointer]
+          - button "आगे बढ़ें" [active] [ref=f1e308] [cursor=pointer]
+  - navigation [ref=f1e199]:
+    - button "डैशबोर्ड" [ref=f1e200] [cursor=pointer]
+    - button "नया रोगी" [ref=f1e205] [cursor=pointer]
+    - button "स्क्रीनिंग" [ref=f1e210] [cursor=pointer]
+    - button "रेफरल" [ref=f1e215] [cursor=pointer]
+    - button "विश्लेषण" [ref=f1e220] [cursor=pointer]

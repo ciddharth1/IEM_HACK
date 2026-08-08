@@ -1,0 +1,699 @@
+# SwasthyaSetu AI — Architecture Assessment & Implementation Plan
+
+> **"We don't replace the doctor. We help the healthcare system find the patient who needs the doctor sooner."**
+
+---
+
+## A. Product Architecture Assessment
+
+**Workspace status:** Empty — building from scratch.
+
+SwasthyaSetu AI is a **3-tier + ML service** system designed as an **offline-first PWA** for ASHA/ANM health workers in rural India.
+
+```mermaid
+graph TD
+    subgraph Client ["PWA Client (Next.js)"]
+        UI[Role-Based UI]
+        SW[Service Worker]
+        IDB[IndexedDB Local Store]
+        LOCALML[Local Risk Engine JS]
+    end
+
+    subgraph Server ["Backend (FastAPI)"]
+        API[REST API Layer]
+        AUTH[Auth / JWT / RBAC]
+        RISK[Risk Engine Service]
+        SYNC[Sync Engine]
+        ANALYTICS[Analytics Engine]
+    end
+
+    subgraph ML ["ML Service"]
+        MODELS[Disease Models]
+        SHAP_ENG[SHAP Explainer]
+        INF[Inference API]
+    end
+
+    subgraph Data ["PostgreSQL"]
+        DB[(Database)]
+    end
+
+    UI --> SW
+    SW --> IDB
+    SW --> API
+    IDB -->|Queue| SYNC
+    API --> AUTH
+    API --> RISK
+    API --> ANALYTICS
+    RISK --> INF
+    INF --> MODELS
+    INF --> SHAP_ENG
+    API --> DB
+    SYNC --> DB
+```
+
+**Key architectural decisions:**
+
+| Decision | Choice | Rationale |
+|---|---|---|
+| Frontend framework | Next.js 14 (App Router) | SSR for SEO landing, PWA support, React ecosystem |
+| Backend framework | FastAPI (Python) | Fast, async, easy ML integration, auto-docs |
+| Database | PostgreSQL | Relational, JSON support, robust |
+| Local storage | IndexedDB (via Dexie.js) | Structured offline storage, large capacity |
+| ML inference | Separate FastAPI service | Independent scaling, model hot-swap |
+| Offline ML | Rule-based JS engine | No ONNX complexity; clinically validated rules work for screening |
+| Auth | JWT + httpOnly cookies | Stateless, works offline with cached tokens |
+| Maps | Leaflet + OpenStreetMap | Free, works offline with cached tiles |
+| Voice | Web Speech API | Zero-cost, browser native, Hindi/Bengali support |
+| OCR | Tesseract.js (client-side) | Works offline, no API key needed |
+
+---
+
+## B. Recommended Technology Architecture
+
+### Frontend
+| Layer | Technology |
+|---|---|
+| Framework | Next.js 14, React 18, TypeScript |
+| Styling | Tailwind CSS 3 |
+| PWA | next-pwa, Workbox |
+| Local DB | Dexie.js (IndexedDB wrapper) |
+| State | Zustand (lightweight, no boilerplate) |
+| Charts | Recharts |
+| Maps | React-Leaflet + OpenStreetMap |
+| QR | qrcode.react + html5-qrcode |
+| Voice | Web Speech API (SpeechRecognition) |
+| OCR | Tesseract.js |
+| i18n | next-intl |
+| Forms | React Hook Form + Zod validation |
+
+### Backend
+| Layer | Technology |
+|---|---|
+| Framework | FastAPI (Python 3.11+) |
+| ORM | SQLAlchemy 2.0 + Alembic migrations |
+| Auth | python-jose (JWT), passlib (bcrypt) |
+| Validation | Pydantic v2 |
+| Database | PostgreSQL 15 |
+| Task queue | (Future: Celery + Redis) — not needed for MVP |
+| CORS | FastAPI middleware |
+| Rate limiting | slowapi |
+
+### ML Service
+| Layer | Technology |
+|---|---|
+| Training | scikit-learn, XGBoost, pandas, numpy |
+| Explainability | SHAP |
+| Inference | FastAPI endpoint (same or separate service) |
+| Model format | joblib serialized |
+| Versioning | Metadata JSON per model |
+
+### DevOps
+| Layer | Technology |
+|---|---|
+| Containerization | Docker + docker-compose |
+| Reverse proxy | nginx (production) |
+
+---
+
+## C. Complete Feature Map
+
+### P0 — Must Work for Demo 🔴
+
+| # | Feature | Owner |
+|---|---|---|
+| 1 | Auth (login/logout, JWT, role detection) | Backend + Frontend |
+| 2 | Patient registration + QR code generation | ASHA UI + Backend |
+| 3 | Multi-step screening flow (vitals, symptoms, lifestyle, family hx) | ASHA UI |
+| 4 | AI risk assessment (4 diseases) with explainability | ML + Backend + UI |
+| 5 | Risk result display (HIGH/MODERATE/LOW + factors) | ASHA UI |
+| 6 | Emergency safety warnings | Frontend logic |
+| 7 | Smart referral creation + PHC recommendation | Backend + UI |
+| 8 | Voice input (speech → structured data) | Frontend |
+| 9 | Offline mode (IndexedDB persistence, service worker) | Frontend |
+| 10 | Sync engine (queue + auto-sync) | Frontend + Backend |
+| 11 | ASHA dashboard (patients, screenings, referrals, follow-ups) | Frontend |
+| 12 | Admin dashboard (stats, high-risk, sync monitor) | Frontend |
+| 13 | Doctor dashboard (referrals, patient history, risk explanation) | Frontend |
+| 14 | Patient health passport | Frontend |
+| 15 | Demo mode (pre-loaded Gita Devi scenario) | Frontend |
+| 16 | Multilingual UI (EN, HI, BN) | Frontend i18n |
+| 17 | Medical disclaimer on all risk outputs | Frontend |
+| 18 | Demo data seeding | Backend |
+
+### P1 — Important Features 🟡
+
+| # | Feature |
+|---|---|
+| 19 | Follow-up engine (scheduling, tracking, alerts) |
+| 20 | Referral status tracking (full lifecycle) |
+| 21 | Longitudinal health tracking (trends over time) |
+| 22 | District analytics (risk trends, screening volume) |
+| 23 | Geographic risk map |
+| 24 | PHC dashboard |
+| 25 | Audit logs |
+| 26 | OCR report scanning |
+| 27 | Patient UI (simple mobile interface) |
+| 28 | AI Health Worker Copilot (rule-based Q&A) |
+
+### P2 — Nice-to-Have 🟢
+
+| # | Feature |
+|---|---|
+| 29 | Teleconsultation workflow (mock or WebRTC) |
+| 30 | Notification engine (push/SMS) |
+| 31 | AI model monitoring dashboard |
+| 32 | Advanced sync conflict resolution |
+| 33 | Offline map tile caching |
+| 34 | ASHA performance analytics |
+
+---
+
+## D. Database / Entity Plan
+
+```mermaid
+erDiagram
+    User ||--o{ HealthWorkerAssignment : has
+    User {
+        uuid id PK
+        string name
+        string email
+        string phone
+        string password_hash
+        enum role
+        uuid phc_id FK
+        string village
+        string district
+        string language
+        boolean is_active
+        timestamp created_at
+    }
+
+    Patient ||--o{ Screening : has
+    Patient ||--o{ Referral : has
+    Patient ||--o{ Appointment : has
+    Patient ||--o{ FollowUp : has
+    Patient {
+        uuid id PK
+        string patient_code
+        string name
+        int age
+        enum sex
+        string village
+        string phone
+        string emergency_contact
+        string language
+        uuid registered_by FK
+        jsonb family_history
+        jsonb lifestyle
+        boolean consent_given
+        timestamp created_at
+    }
+
+    Screening ||--|{ RiskAssessment : produces
+    Screening {
+        uuid id PK
+        uuid patient_id FK
+        uuid screened_by FK
+        jsonb vitals
+        jsonb symptoms
+        jsonb lab_values
+        string screening_mode
+        boolean is_offline
+        timestamp created_at
+        int sync_version
+    }
+
+    RiskAssessment {
+        uuid id PK
+        uuid screening_id FK
+        string condition
+        enum risk_level
+        float risk_score
+        jsonb top_factors
+        string recommended_action
+        string confidence_note
+        string model_version
+        timestamp created_at
+    }
+
+    Referral {
+        uuid id PK
+        uuid patient_id FK
+        uuid screening_id FK
+        uuid referred_by FK
+        uuid phc_id FK
+        uuid doctor_id FK
+        enum status
+        string reason
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    PHC {
+        uuid id PK
+        string name
+        string address
+        string village
+        string district
+        float latitude
+        float longitude
+        jsonb services
+        boolean is_active
+    }
+
+    Appointment {
+        uuid id PK
+        uuid patient_id FK
+        uuid doctor_id FK
+        uuid phc_id FK
+        uuid referral_id FK
+        timestamp scheduled_at
+        enum status
+        text notes
+    }
+
+    FollowUp {
+        uuid id PK
+        uuid patient_id FK
+        uuid referral_id FK
+        uuid assigned_to FK
+        timestamp due_date
+        enum status
+        text notes
+        timestamp completed_at
+    }
+
+    HealthWorkerAssignment {
+        uuid id PK
+        uuid user_id FK
+        uuid patient_id FK
+        timestamp assigned_at
+    }
+
+    AuditLog {
+        uuid id PK
+        uuid actor_id FK
+        string action
+        string resource_type
+        uuid resource_id
+        jsonb metadata
+        string ip_address
+        timestamp created_at
+    }
+
+    SyncQueue {
+        uuid id PK
+        uuid device_user_id FK
+        string entity_type
+        uuid entity_id
+        enum operation
+        jsonb payload
+        enum sync_status
+        int retry_count
+        timestamp created_at
+        timestamp synced_at
+    }
+
+    Notification {
+        uuid id PK
+        uuid user_id FK
+        string title
+        string message
+        enum type
+        boolean is_read
+        timestamp created_at
+    }
+```
+
+**Key design notes:**
+- `vitals`, `symptoms`, `lab_values` stored as **JSONB** — flexible for partial data entry
+- `sync_version` on Screening enables conflict detection
+- `SyncQueue` tracks every offline mutation for reliable sync
+- `family_history` and `lifestyle` as JSONB on Patient — avoids over-normalization for hackathon
+
+---
+
+## E. ML Architecture
+
+### Disease-Specific Models
+
+| Model | Algorithm | Key Features | Target |
+|---|---|---|---|
+| Diabetes Risk | XGBoost | age, BMI, glucose, family_hx, physical_activity, bp | binary (high-risk / not) |
+| Hypertension Risk | Random Forest | systolic_bp, diastolic_bp, age, BMI, smoking, salt_intake | binary |
+| CVD Risk | Logistic Regression | age, bp, cholesterol, smoking, diabetes_hx, BMI | binary |
+| Anemia Risk | XGBoost | hemoglobin, age, sex, diet, pregnancy_status | binary |
+
+### Training Pipeline
+
+```
+Raw Data (CSV / synthetic)
+    → Preprocessing (missing values, encoding, scaling)
+    → Stratified Train/Test Split (80/20)
+    → Model Training (3 algorithms per disease)
+    → Model Comparison (ROC-AUC, Recall, F1, PR-AUC)
+    → Best Model Selection
+    → SHAP Explainer Fitting
+    → Model + Explainer Serialization (joblib)
+    → Metadata JSON (features, metrics, version, limitations)
+```
+
+### Inference Flow
+
+```
+POST /api/risk-assessment
+    → Validate input (Pydantic)
+    → Feature engineering (BMI calc, encoding)
+    → Run 4 disease models
+    → Generate SHAP explanations
+    → Map features → human-readable explanations
+    → Emergency rule check (separate from ML)
+    → Return structured JSON response
+```
+
+### Offline Risk Engine (Client-Side)
+
+For offline operation, a **rule-based JavaScript engine** runs on the client:
+- Uses clinical guideline thresholds (WHO/ICMR)
+- No ML model needed on device
+- Provides conservative risk flags
+- Marked as "preliminary screening — confirm with full assessment when online"
+- Syncs to server for ML-based assessment when connectivity returns
+
+This avoids ONNX/TF.js complexity while still delivering the "offline AI" wow moment.
+
+---
+
+## F. Offline Synchronization Architecture
+
+```mermaid
+sequenceDiagram
+    participant U as ASHA (PWA)
+    participant IDB as IndexedDB
+    participant SW as Service Worker
+    participant API as Backend API
+    participant DB as PostgreSQL
+
+    Note over U: OFFLINE MODE
+    U->>IDB: Save patient / screening
+    IDB->>IDB: Add to SyncQueue
+
+    Note over U: INTERNET RETURNS
+    SW->>SW: Detect online event
+    SW->>IDB: Read SyncQueue
+    loop For each queued item
+        SW->>API: POST /sync/push
+        API->>DB: Upsert with conflict check
+        API-->>SW: {status: "synced", server_id}
+        SW->>IDB: Mark synced, update server_id
+    end
+
+    SW->>API: GET /sync/pull?since=lastSync
+    API-->>SW: {new_records, updated_records}
+    SW->>IDB: Merge server data
+    SW-->>U: "✓ All Data Synchronized"
+```
+
+**Conflict resolution strategy:**
+- **Last-write-wins** with `sync_version` counter
+- Server timestamp is authoritative
+- Client-created records get temporary UUIDs, replaced with server UUIDs on sync
+- Failed syncs retry with exponential backoff (max 3 retries, then alert)
+- Admin sync monitor shows per-device status
+
+**IndexedDB schema (Dexie.js):**
+
+| Store | Key | Indexes |
+|---|---|---|
+| `patients` | `id` | `patientCode`, `syncStatus` |
+| `screenings` | `id` | `patientId`, `syncStatus`, `createdAt` |
+| `referrals` | `id` | `patientId`, `syncStatus` |
+| `followups` | `id` | `patientId`, `syncStatus` |
+| `syncQueue` | `++id` | `entityType`, `status` |
+| `cachedUsers` | `id` | `role` |
+
+---
+
+## G. Role / Permission Architecture
+
+| Role | Scope | Permissions |
+|---|---|---|
+| `SYSTEM_ADMIN` | Global | Full CRUD on all entities, user management, settings, audit logs |
+| `DISTRICT_OFFICER` | District | Read analytics, manage ASHAs/PHCs in district, view aggregated data |
+| `PHC_ADMIN` | PHC | Manage PHC staff, view PHC patients, manage appointments |
+| `DOCTOR` | PHC | View referred patients, add consultation notes, manage appointments |
+| `ASHA` | Assigned patients | Register patients, screen, refer, follow-up, view own patients only |
+| `ANM` | Assigned area | Same as ASHA + area-level view |
+| `PATIENT` | Self only | View own health passport, appointments, follow-ups |
+
+**Implementation:**
+- JWT token contains `{user_id, role, phc_id, district}`
+- FastAPI dependency `get_current_user` extracts and validates
+- Decorator/dependency `require_role(["ADMIN", "DOCTOR"])` on endpoints
+- Frontend route guards based on role from auth context
+- API returns only data the role is authorized to see
+
+---
+
+## H. Hackathon MVP Priorities
+
+### 🏆 The 2-3 Minute Demo Flow (P0 Critical Path)
+
+```
+1. Login as ASHA worker → Mobile-first dashboard
+2. Show "OFFLINE" badge → Toggle airplane mode
+3. Register patient (Gita Devi) OR select from demo data
+4. Voice input: "Patient is 52, BP 158/96, glucose 148, family history diabetes"
+   → Show extracted structured data → Confirm
+5. Run AI screening → Show HIGH RISK result
+   → Show explainable factors (elevated BP, glucose, family history, BMI)
+   → Show recommended action: "PHC evaluation recommended"
+6. Create referral → Show nearby PHC → Book appointment
+7. Show patient health passport with QR
+8. Toggle online → Show sync animation → "✓ Synced"
+9. Switch to Doctor dashboard → See referral with risk explanation
+10. Switch to Admin dashboard → See stats, risk map, sync status
+```
+
+### Build Order
+
+| Phase | What | Estimated Effort |
+|---|---|---|
+| 1 | Project setup + DB schema + seed data | 2 hours |
+| 2 | Backend: Auth + Patient + Screening APIs | 3 hours |
+| 3 | ML: Train 4 models + inference API + SHAP | 3 hours |
+| 4 | Frontend: Auth + ASHA dashboard + screening flow | 4 hours |
+| 5 | Frontend: Risk results + explainability UI | 2 hours |
+| 6 | Offline: Service worker + IndexedDB + sync | 3 hours |
+| 7 | Voice input + OCR | 2 hours |
+| 8 | Referral flow + PHC finder | 2 hours |
+| 9 | Doctor + Admin dashboards | 3 hours |
+| 10 | i18n + Patient UI + Demo mode | 2 hours |
+| 11 | Polish + testing + demo rehearsal | 2 hours |
+
+---
+
+## I. Suggested Project Folder Structure
+
+```
+swasthyasetu/
+├── frontend/
+│   ├── public/
+│   │   ├── manifest.json
+│   │   ├── sw.js
+│   │   ├── icons/
+│   │   └── locales/
+│   │       ├── en.json
+│   │       ├── hi.json
+│   │       └── bn.json
+│   ├── src/
+│   │   ├── app/                    # Next.js App Router
+│   │   │   ├── (auth)/
+│   │   │   │   └── login/
+│   │   │   ├── (dashboard)/
+│   │   │   │   ├── asha/
+│   │   │   │   ├── doctor/
+│   │   │   │   ├── admin/
+│   │   │   │   └── patient/
+│   │   │   ├── screening/
+│   │   │   └── layout.tsx
+│   │   ├── components/
+│   │   │   ├── ui/                 # Buttons, Cards, Inputs, etc.
+│   │   │   ├── screening/         # Screening flow components
+│   │   │   ├── risk/              # Risk display components
+│   │   │   ├── referral/          # Referral components
+│   │   │   ├── dashboard/         # Dashboard widgets
+│   │   │   ├── voice/             # Voice input component
+│   │   │   ├── ocr/               # OCR scanner component
+│   │   │   └── maps/              # Map components
+│   │   ├── hooks/
+│   │   │   ├── useAuth.ts
+│   │   │   ├── useOffline.ts
+│   │   │   ├── useVoice.ts
+│   │   │   └── useSync.ts
+│   │   ├── lib/
+│   │   │   ├── api.ts             # API client
+│   │   │   ├── db.ts              # Dexie.js IndexedDB
+│   │   │   ├── sync.ts            # Sync engine
+│   │   │   ├── riskEngine.ts      # Offline risk rules
+│   │   │   └── i18n.ts
+│   │   ├── stores/
+│   │   │   ├── authStore.ts
+│   │   │   └── syncStore.ts
+│   │   └── types/
+│   │       └── index.ts
+│   ├── tailwind.config.ts
+│   ├── next.config.js
+│   ├── package.json
+│   └── tsconfig.json
+│
+├── backend/
+│   ├── app/
+│   │   ├── main.py                # FastAPI entry point
+│   │   ├── config.py              # Settings / env vars
+│   │   ├── database.py            # SQLAlchemy engine + session
+│   │   ├── api/
+│   │   │   ├── auth.py
+│   │   │   ├── patients.py
+│   │   │   ├── screenings.py
+│   │   │   ├── risk_assessment.py
+│   │   │   ├── referrals.py
+│   │   │   ├── appointments.py
+│   │   │   ├── followups.py
+│   │   │   ├── analytics.py
+│   │   │   ├── sync.py
+│   │   │   ├── phcs.py
+│   │   │   └── audit.py
+│   │   ├── models/                # SQLAlchemy ORM models
+│   │   │   ├── user.py
+│   │   │   ├── patient.py
+│   │   │   ├── screening.py
+│   │   │   ├── risk_assessment.py
+│   │   │   ├── referral.py
+│   │   │   ├── phc.py
+│   │   │   ├── appointment.py
+│   │   │   ├── followup.py
+│   │   │   └── audit_log.py
+│   │   ├── schemas/               # Pydantic models
+│   │   ├── services/              # Business logic
+│   │   │   ├── risk_engine.py
+│   │   │   ├── referral_service.py
+│   │   │   └── sync_service.py
+│   │   ├── auth/
+│   │   │   ├── jwt.py
+│   │   │   ├── rbac.py
+│   │   │   └── dependencies.py
+│   │   └── seed/
+│   │       └── demo_data.py
+│   ├── alembic/                   # Migrations
+│   ├── requirements.txt
+│   └── Dockerfile
+│
+├── ml/
+│   ├── data/
+│   │   └── synthetic/             # Generated training data
+│   ├── notebooks/
+│   │   └── model_development.ipynb
+│   ├── preprocessing/
+│   │   └── feature_engineering.py
+│   ├── training/
+│   │   ├── train_diabetes.py
+│   │   ├── train_hypertension.py
+│   │   ├── train_cvd.py
+│   │   └── train_anemia.py
+│   ├── evaluation/
+│   │   └── evaluate.py
+│   ├── models/                    # Serialized models (.joblib)
+│   ├── explainability/
+│   │   └── shap_explainer.py
+│   ├── inference/
+│   │   └── predict.py
+│   └── requirements.txt
+│
+├── database/
+│   └── init.sql                   # Schema + seed data
+│
+├── docker/
+│   ├── docker-compose.yml
+│   ├── Dockerfile.frontend
+│   ├── Dockerfile.backend
+│   └── nginx.conf
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── API.md
+│   ├── ML_MODELS.md
+│   └── DEMO_GUIDE.md
+│
+└── README.md
+```
+
+---
+
+## J. Development Roadmap
+
+| Phase | Name | Deliverable | Depends On |
+|---|---|---|---|
+| **1** | **Project Bootstrap** | Next.js + FastAPI + PostgreSQL running, folder structure, env config | — |
+| **2** | **Database & Seed** | All tables created, Alembic migrations, demo data seeded | Phase 1 |
+| **3** | **Auth & RBAC** | Login/register, JWT, role middleware, route guards | Phase 2 |
+| **4** | **Patient & Screening APIs** | Full CRUD for patients, screenings, vitals | Phase 3 |
+| **5** | **ML Models** | 4 trained models, SHAP explainers, inference endpoint | Phase 2 |
+| **6** | **ASHA Frontend** | Dashboard, patient reg, screening flow, risk results | Phase 3,4,5 |
+| **7** | **Offline + Sync** | Service worker, IndexedDB, sync queue, offline risk engine | Phase 6 |
+| **8** | **Voice + OCR** | Speech input, Tesseract.js scanning, confirmation UX | Phase 6 |
+| **9** | **Referral Flow** | PHC finder, referral creation, appointment booking | Phase 4 |
+| **10** | **Doctor + Admin Dashboards** | Doctor view, admin analytics, risk map, sync monitor | Phase 4,5 |
+| **11** | **Patient UI + i18n** | Patient health passport, multilingual, language switcher | Phase 6 |
+| **12** | **Demo Mode + Polish** | Pre-loaded scenario, loading/error states, final UX | All |
+
+---
+
+## K. Biggest Technical Risks & Mitigations
+
+| # | Risk | Impact | Mitigation |
+|---|---|---|---|
+| 1 | **ML model accuracy with synthetic data** | Judges question validity | Document clearly as "demonstration models", show proper methodology (train/test split, metrics, SHAP), emphasize architecture supports real clinical data |
+| 2 | **Offline ↔ Online sync conflicts** | Data loss or duplication | Use UUID primary keys generated client-side, `sync_version` counter, last-write-wins with server timestamp authority, idempotent sync endpoint |
+| 3 | **Voice recognition accuracy (Hindi/Bengali)** | Voice feature fails in demo | Use Web Speech API which has decent Indic support, always show confirmation step, graceful fallback to manual entry |
+| 4 | **PWA service worker caching issues** | App breaks when offline | Use Workbox with precache strategy, test offline thoroughly, cache API responses for read operations |
+| 5 | **Scope creep in hackathon** | Incomplete demo | Strict P0/P1/P2 prioritization, build the demo flow FIRST, then add features |
+| 6 | **Frontend performance on low-end devices** | Slow on rural phones | Minimize bundle size, lazy load routes, no heavy animations, optimize images |
+| 7 | **Medical/legal liability** | Judges flag AI claims | Every risk output includes disclaimer, always say "screening" never "diagnosis", require doctor confirmation |
+| 8 | **PostgreSQL setup complexity** | Slows down dev | Use SQLite for local dev with SQLAlchemy (same ORM), PostgreSQL for production/Docker |
+
+---
+
+## Key Strategic Decisions for Your Approval
+
+> [!IMPORTANT]
+> **1. Offline Risk Engine:** I propose using a **rule-based JavaScript engine** (clinical guideline thresholds) for offline screening instead of running ONNX/TF.js ML models on device. This is simpler, more reliable, and clinically defensible. The full ML models run server-side when connected. The offline result is marked as "preliminary." **Do you agree?**
+
+> [!IMPORTANT]
+> **2. Database:** For fastest development, I'll use **SQLite** during dev and the schema will be PostgreSQL-compatible. We can switch to PostgreSQL via Docker for the final demo. **OK?**
+
+> [!IMPORTANT]
+> **3. ML Training Data:** Real clinical datasets (Pima, Framingham, etc.) exist but have licensing considerations. I'll generate **synthetic training data** based on published clinical risk factor distributions, clearly documented as demonstration data. The architecture supports plugging in real datasets. **Acceptable?**
+
+> [!IMPORTANT]
+> **4. Build Order:** I'll build the **complete demo flow first** (auth → ASHA screening → AI risk → referral → doctor view → admin view → offline/sync) before adding P1 features. This ensures a working demo at every stage. **Agreed?**
+
+---
+
+## Verification Plan
+
+### Automated Tests
+- **Backend:** `pytest` for all API endpoints (auth, patients, screenings, risk assessment, referrals, sync)
+- **ML:** Model metric validation tests (ROC-AUC > threshold, SHAP output shape)
+- **Command:** `cd backend && pytest tests/ -v`
+
+### Browser-Based Testing
+- Demo flow walkthrough using the browser tool — complete Gita Devi scenario
+- Offline mode verification (disable network, create screening, re-enable, verify sync)
+- Voice input test
+- Multi-role dashboard verification
+
+### Manual Verification
+- You run `docker-compose up` (or `npm run dev` + `python main.py`) and walk through the demo flow
+- Toggle airplane mode on your phone/browser to test offline
+- Switch between ASHA/Doctor/Admin logins to verify role-based views

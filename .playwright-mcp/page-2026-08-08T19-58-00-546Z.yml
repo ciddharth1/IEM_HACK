@@ -1,0 +1,25 @@
+- generic [ref=f1e3]:
+  - banner [ref=f1e4]:
+    - generic [ref=f1e9]:
+      - heading "SwasthyaSetu AI" [level=1] [ref=f1e10]
+      - generic [ref=f1e11]: ग्रामीण स्वास्थ्य साथी
+    - generic [ref=f1e12]:
+      - button "🇮🇳 हिंदी" [ref=f1e13] [cursor=pointer]
+      - generic [ref=f1e14]: ऑनलाइन
+  - generic [ref=f1e21]:
+    - generic [ref=f1e22]:
+      - heading "स्वास्थ्यसेतु AI में लॉगिन करें" [level=2] [ref=f1e27]
+      - paragraph [ref=f1e28]: ग्रामीण स्वास्थ्य कार्यकर्ता पोर्टल (ASHA/ANM)
+    - generic [ref=f1e29]:
+      - generic [ref=f1e30]:
+        - generic [ref=f1e31]: ईमेल या आईडी
+        - textbox "asha@swasthyasetu.in" [ref=f1e36]
+      - generic [ref=f1e37]:
+        - generic [ref=f1e38]: पासवर्ड
+        - textbox "••••••••" [ref=f1e43]: demo123
+      - button "साइन इन करें" [ref=f1e44] [cursor=pointer]
+    - generic [ref=f1e45]:
+      - generic [ref=f1e46]: "डेमो खातों का चयन करें:"
+      - generic [ref=f1e47]:
+        - button "👩‍⚕️ ASHA Worker" [ref=f1e48] [cursor=pointer]
+        - button "👨‍⚕️ Medical Officer" [ref=f1e49] [cursor=pointer]

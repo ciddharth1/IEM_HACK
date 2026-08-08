@@ -1,0 +1,50 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.9, pytest-8.4.2, pluggy-1.5.0 -- C:\Users\sidha\anaconda3\python.exe
+cachedir: .pytest_cache
+rootdir: C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend
+plugins: anyio-4.10.0, asyncio-1.4.0
+asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
+collecting ... collected 2 items
+
+app/tests/test_api.py::test_root PASSED                                  [ 50%]
+app/tests/test_api.py::test_full_asha_workflow PASSED                    [100%]
+
+============================== warnings summary ===============================
+app\config.py:5
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\config.py:5: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class Settings(BaseSettings):
+
+app\schemas.py:66
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:66: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class UserResponse(BaseModel):
+
+app\schemas.py:98
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:98: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class PatientResponse(BaseModel):
+
+app\schemas.py:156
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:156: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class ScreeningResponse(BaseModel):
+
+app\schemas.py:182
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:182: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class RiskAssessmentResponse(BaseModel):
+
+app\schemas.py:214
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:214: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class ReferralResponse(BaseModel):
+
+app\schemas.py:246
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:246: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class AppointmentResponse(BaseModel):
+
+app\schemas.py:271
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:271: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class FollowUpResponse(BaseModel):
+
+app\schemas.py:288
+  C:\Users\sidha\OneDrive\Desktop\IEM_HACK\backend\app\schemas.py:288: PydanticDeprecatedSince20: Support for class-based `config` is deprecated, use ConfigDict instead. Deprecated in Pydantic V2.0 to be removed in V3.0. See Pydantic V2 Migration Guide at https://errors.pydantic.dev/2.12/migration/
+    class PHCResponse(BaseModel):
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 2 passed, 9 warnings in 5.59s ========================

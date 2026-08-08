@@ -1,0 +1,101 @@
+{
+  "feature_names": [
+    "age",
+    "sex",
+    "bmi",
+    "systolic_bp",
+    "diastolic_bp",
+    "fasting_sugar",
+    "hba1c",
+    "hemoglobin",
+    "cholesterol",
+    "smoking",
+    "chewing_tobacco",
+    "alcohol",
+    "physical_inactivity",
+    "fam_diabetes",
+    "fam_hypertension",
+    "fam_cvd",
+    "fatigue",
+    "frequent_urination",
+    "increased_thirst",
+    "dizziness",
+    "chest_pain",
+    "breathlessness",
+    "pallor"
+  ],
+  "models": {
+    "diabetes": {
+      "top_feature_importances": {
+        "hba1c": 0.2904,
+        "fasting_sugar": 0.2587,
+        "fam_diabetes": 0.088,
+        "bmi": 0.0647,
+        "frequent_urination": 0.0601,
+        "increased_thirst": 0.058,
+        "dizziness": 0.0191,
+        "alcohol": 0.0153
+      },
+      "classes": [
+        "LOW",
+        "MODERATE",
+        "HIGH"
+      ],
+      "accuracy": 0.9433
+    },
+    "hypertension": {
+      "top_feature_importances": {
+        "diastolic_bp": 0.3046,
+        "systolic_bp": 0.2984,
+        "dizziness": 0.0693,
+        "fam_hypertension": 0.0656,
+        "bmi": 0.0493,
+        "smoking": 0.0223,
+        "chest_pain": 0.0222,
+        "sex": 0.0165
+      },
+      "classes": [
+        "LOW",
+        "MODERATE",
+        "HIGH"
+      ],
+      "accuracy": 0.9583
+    },
+    "cvd": {
+      "top_feature_importances": {
+        "systolic_bp": 0.1486,
+        "cholesterol": 0.1272,
+        "chest_pain": 0.1114,
+        "age": 0.1,
+        "hba1c": 0.0854,
+        "smoking": 0.0789,
+        "fam_cvd": 0.0661,
+        "fasting_sugar": 0.053
+      },
+      "classes": [
+        "LOW",
+        "MODERATE",
+        "HIGH"
+      ],
+      "accuracy": 0.845
+    },
+    "anemia": {
+      "top_feature_importances": {
+        "hemoglobin": 0.3547,
+        "sex": 0.1847,
+        "breathlessness": 0.0848,
+        "pallor": 0.0843,
+        "fatigue": 0.0796,
+        "fam_cvd": 0.0237,
+        "frequent_urination": 0.02,
+        "fasting_sugar": 0.0191
+      },
+      "classes": [
+        "LOW",
+        "MODERATE",
+        "HIGH"
+      ],
+      "accuracy": 0.925
+    }
+  }
+}

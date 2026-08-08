@@ -1,0 +1,135 @@
+- generic [ref=f1e3]:
+  - banner [ref=f1e4]:
+    - generic [ref=f1e9]:
+      - heading "SwasthyaSetu AI" [level=1] [ref=f1e10]
+      - generic [ref=f1e11]: ग्रामीण स्वास्थ्य साथी
+    - generic [ref=f1e12]:
+      - button "🇮🇳 हिंदी" [ref=f1e13] [cursor=pointer]
+      - generic [ref=f1e14]: ऑनलाइन
+      - generic [ref=f1e50]:
+        - generic [ref=f1e51]:
+          - generic [ref=f1e52]: asha
+          - generic [ref=f1e53]: ASHA
+        - button "Logout" [ref=f1e54] [cursor=pointer]
+  - main [ref=f1e58]:
+    - generic [ref=f1e380]:
+      - generic [ref=f1e382]:
+        - generic [ref=f1e383]:
+          - generic [ref=f1e384]: "HIGH RISK (Score: 100/100)"
+          - heading "Kanti Kishori के लिए रोग जोखिम परिणाम" [level=2] [ref=f1e388]
+          - paragraph [ref=f1e389]: 📍 Rampur, Varanasi | 50Y FEMALE
+        - button "PHC डॉक्टर को रेफर करें" [active] [ref=f1e390] [cursor=pointer]
+      - heading "रोग-वार विश्लेषण एवं व्याख्या" [level=3] [ref=f1e395]
+      - generic [ref=f1e396]:
+        - generic [ref=f1e397]:
+          - generic [ref=f1e398]:
+            - generic [ref=f1e399]:
+              - heading "मधुमेह (Diabetes)" [level=4] [ref=f1e400]
+              - text: "ML Model prediction (XGBoost-v1.0 (Accuracy: 94%)) with clinical rule verification."
+            - generic [ref=f1e401]: 100% — HIGH
+          - generic [ref=f1e404]:
+            - generic [ref=f1e405]: "🔍 मुख्य जोखिम कारक (SHAP Explainability):"
+            - generic [ref=f1e406]:
+              - generic [ref=f1e407]:
+                - generic [ref=f1e408]: "HbA1c 3-month average blood glucose (6.8): +29% risk contribution:"
+                - text: high
+              - generic [ref=f1e409]:
+                - generic [ref=f1e410]: "Fasting Blood Sugar level (135.0): +25% risk contribution:"
+                - text: high
+              - generic [ref=f1e411]:
+                - generic [ref=f1e412]: "Family history of diabetes (1.0): +8% risk contribution:"
+                - text: moderate
+              - generic [ref=f1e413]:
+                - generic [ref=f1e414]: "Body Mass Index (25.8): +6% risk contribution:"
+                - text: moderate
+        - generic [ref=f1e415]:
+          - generic [ref=f1e416]:
+            - generic [ref=f1e417]:
+              - heading "उच्च रक्तचाप (Hypertension)" [level=4] [ref=f1e418]
+              - text: "ML Model prediction (XGBoost-v1.0 (Accuracy: 96%)) with clinical rule verification."
+            - generic [ref=f1e419]: 98% — HIGH
+          - generic [ref=f1e422]:
+            - generic [ref=f1e423]: "🔍 मुख्य जोखिम कारक (SHAP Explainability):"
+            - generic [ref=f1e424]:
+              - generic [ref=f1e425]:
+                - generic [ref=f1e426]: "Diastolic Blood Pressure (lower reading) (88.0): +30% risk contribution:"
+                - text: high
+              - generic [ref=f1e427]:
+                - generic [ref=f1e428]: "Systolic Blood Pressure (upper reading) (138.0): +29% risk contribution:"
+                - text: high
+              - generic [ref=f1e429]:
+                - generic [ref=f1e430]: "Family history of high BP (1.0): +6% risk contribution:"
+                - text: moderate
+              - generic [ref=f1e431]:
+                - generic [ref=f1e432]: "Body Mass Index (25.8): +4% risk contribution:"
+                - text: moderate
+        - generic [ref=f1e433]:
+          - generic [ref=f1e434]:
+            - generic [ref=f1e435]:
+              - heading "हृदय रोग (Cardiovascular)" [level=4] [ref=f1e436]
+              - text: "ML Model prediction (XGBoost-v1.0 (Accuracy: 84%)) with clinical rule verification."
+            - generic [ref=f1e437]: 66% — MODERATE
+          - generic [ref=f1e440]:
+            - generic [ref=f1e441]: "🔍 मुख्य जोखिम कारक (SHAP Explainability):"
+            - generic [ref=f1e442]:
+              - generic [ref=f1e443]:
+                - generic [ref=f1e444]: "Systolic Blood Pressure (upper reading) (138.0): +14% risk contribution:"
+                - text: moderate
+              - generic [ref=f1e445]:
+                - generic [ref=f1e446]: "Total Blood Cholesterol (210.0): +12% risk contribution:"
+                - text: high
+              - generic [ref=f1e447]:
+                - generic [ref=f1e448]: "Age factor (50.0): +9% risk contribution:"
+                - text: moderate
+              - generic [ref=f1e449]:
+                - generic [ref=f1e450]: "HbA1c 3-month average blood glucose (6.8): +8% risk contribution:"
+                - text: moderate
+        - generic [ref=f1e451]:
+          - generic [ref=f1e452]:
+            - generic [ref=f1e453]:
+              - heading "एनीमिया (Anemia)" [level=4] [ref=f1e454]
+              - text: "ML Model prediction (XGBoost-v1.0 (Accuracy: 92%)) with clinical rule verification."
+            - generic [ref=f1e455]: 91% — HIGH
+          - generic [ref=f1e458]:
+            - generic [ref=f1e459]: "🔍 मुख्य जोखिम कारक (SHAP Explainability):"
+            - generic [ref=f1e461]:
+              - generic [ref=f1e462]: "Hemoglobin level in blood (9.8): +35% risk contribution:"
+              - text: moderate
+      - button "नई स्क्रीनिंग करें" [ref=f1e464] [cursor=pointer]
+      - generic [ref=f1e472]:
+        - generic [ref=f1e473]:
+          - heading "PHC रेफरल पर्ची बनाएं" [level=3] [ref=f1e474]
+          - button [ref=f1e480] [cursor=pointer]
+        - generic [ref=f1e484]:
+          - generic [ref=f1e485]:
+            - generic [ref=f1e486]:
+              - text: 👤
+              - strong [ref=f1e487]: "Patient:"
+              - text: Kanti Kishori (50Y, FEMALE)
+            - generic [ref=f1e488]:
+              - text: 📍
+              - strong [ref=f1e489]: "Village:"
+              - text: Rampur
+            - generic [ref=f1e490]:
+              - text: ⚠️
+              - strong [ref=f1e491]: "Risk Assessment:"
+              - text: diabetes (HIGH)
+          - generic [ref=f1e492]:
+            - generic [ref=f1e493]: प्राथमिक स्वास्थ्य केंद्र (PHC) *
+            - textbox [ref=f1e494]: Rampur Primary Health Centre (PHC)
+          - generic [ref=f1e495]:
+            - generic [ref=f1e496]: आपातकाल स्तर (Urgency Level) *
+            - combobox [ref=f1e497]:
+              - option "Routine (Routine PHC visit within 7 days)"
+              - option "Urgent (PHC Doctor evaluation within 24-48 hours)" [selected]
+              - option "Emergency (Immediate transfer to District Hospital)"
+          - generic [ref=f1e498]:
+            - generic [ref=f1e499]: रेफरल कारण व नैदानिक टिप्पणी
+            - textbox [ref=f1e500]: High risk score for Diabetes (68%) & Anemia (Hb 9.8 g/dL).
+          - button "रेफरल पर्ची भेजें" [ref=f1e501] [cursor=pointer]
+  - navigation [ref=f1e199]:
+    - button "डैशबोर्ड" [ref=f1e200] [cursor=pointer]
+    - button "नया रोगी" [ref=f1e205] [cursor=pointer]
+    - button "स्क्रीनिंग" [ref=f1e210] [cursor=pointer]
+    - button "रेफरल" [ref=f1e215] [cursor=pointer]
+    - button "विश्लेषण" [ref=f1e220] [cursor=pointer]
