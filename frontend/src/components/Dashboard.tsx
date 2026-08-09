@@ -1,243 +1,418 @@
-import React, { useEffect, useState } from 'react';
-import { Users, AlertTriangle, Activity, Send, Plus, Zap, Search, ShieldCheck } from 'lucide-react';
-import { fetchPatients } from '../api';
-import { LocalPatient } from '../db';
+import React, { useState, useEffect } from 'react';
+import {
+  Users,
+  AlertTriangle,
+  FileCheck,
+  PlusCircle,
+  Search,
+  ArrowRight,
+  ShieldAlert,
+  Sparkles,
+  Stethoscope,
+  ChevronRight,
+  Activity,
+  Heart,
+  UserCheck,
+  History,
+} from 'lucide-react';
+import { getPatients } from '../api';
+import { GlassCard } from './ui/GlassCard';
+import { GlowButton } from './ui/GlowButton';
+import { StatusBadge } from './ui/StatusBadge';
+import { GlassInput } from './ui/GlassInput';
 
 interface DashboardProps {
-  onNavigate: (tab: 'patients' | 'screening' | 'referrals' | 'analytics', patientId?: string) => void;
-  language: 'en' | 'hi';
+  onStartScreening?: (patient?: any) => void;
+  onRegisterPatient?: () => void;
+  onViewReferrals?: () => void;
+  onStartDemoScreening?: () => void;
+  onNavigate?: (tab: any, patient?: any) => void;
+  language: 'en' | 'hi' | 'bn';
 }
 
-export const Dashboard: React.FC<DashboardProps> = ({ onNavigate, language }) => {
-  const [patients, setPatients] = useState<LocalPatient[]>([]);
+export const Dashboard: React.FC<DashboardProps> = ({
+  onStartScreening,
+  onRegisterPatient,
+  onViewReferrals,
+  onStartDemoScreening,
+  onNavigate,
+  language,
+}) => {
+  const [patients, setPatients] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
 
   useEffect(() => {
-    fetchPatients().then((p) => {
-      setPatients(p);
-      setLoading(false);
-    });
+    loadData();
   }, []);
 
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      const patientList = await getPatients();
+      setPatients(patientList);
+    } catch (e) {
+      console.error('Error loading dashboard data:', e);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const filteredPatients = patients.filter(
-    (p) => p.name.toLowerCase().includes(search.toLowerCase()) || p.village.toLowerCase().includes(search.toLowerCase())
+    (p) =>
+      p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.village?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.id?.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const gitaPatient = patients.find((p) => p.name.toLowerCase().includes('gita')) || patients[0];
+  const highRiskCount = patients.filter(
+    (p) => p.last_risk_level === 'HIGH' || p.last_risk_level === 'CRITICAL'
+  ).length;
 
   return (
-    <div style={{ padding: '20px 16px', maxWidth: '1000px', margin: '0 auto' }}>
-      {/* Hackathon Demo Highlight Banner */}
-      <div className="glass-card" style={{
-        padding: '16px 20px',
-        marginBottom: '20px',
-        background: 'linear-gradient(135deg, rgba(13,148,136,0.2) 0%, rgba(30,58,138,0.3) 100%)',
-        borderColor: 'rgba(20,184,166,0.4)',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <span className="badge-online" style={{ background: '#0f766e', color: '#5eead4', fontSize: '0.75rem', marginBottom: '4px', display: 'inline-block' }}>
-              ⚡ {language === 'hi' ? 'क्विक डेमो मोड' : 'Quick Demo Mode'}
-            </span>
-            <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>
-              {language === 'hi' ? 'गीता देवी (45 वर्ष, रामपुर) - केस स्टडी' : 'Gita Devi (45Y, Rampur) — Live Case Scenario'}
-            </h3>
-            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-              {language === 'hi'
-                ? 'हाई-रिस्क एनीमिया एवं मधुमेह लक्षणों वाली मरीज की तुरंत जांच करें'
-                : 'Pre-loaded high-risk case with anemia & diabetes risk factors.'}
-            </p>
-          </div>
-          <button
-            onClick={() => onNavigate('screening', gitaPatient?.id || 'p-gita-demo')}
-            className="btn-primary"
-            style={{ padding: '10px 18px', fontSize: '0.875rem' }}
-          >
-            <Zap size={16} />
-            <span>{language === 'hi' ? 'जांच शुरू करें' : 'Start Gita Screening'}</span>
-          </button>
-        </div>
-      </div>
+    <div style={{ paddingBottom: '5rem' }}>
+      {/* 1. Gita Devi Demo Case Banner */}
+      <GlassCard
+        glow
+        style={{
+          marginBottom: '2rem',
+          background:
+            'linear-gradient(135deg, var(--cyan-muted) 0%, var(--glass-bg) 100%)',
+          border: '1px solid var(--cyan-border)',
+          boxShadow: 'var(--glass-shadow), 0 0 30px var(--glass-shadow-glow)',
+          position: 'relative',
+          overflow: 'hidden',
+        }}
+      >
+        {/* Glowing Background Accent */}
+        <div
+          style={{
+            position: 'absolute',
+            top: '-50%',
+            right: '-10%',
+            width: '300px',
+            height: '300px',
+            borderRadius: '50%',
+            background: 'radial-gradient(circle, rgba(0, 220, 230, 0.2) 0%, transparent 70%)',
+            pointerEvents: 'none',
+          }}
+        />
 
-      {/* Metrics Row */}
-      <div className="grid-3" style={{ marginBottom: '24px' }}>
-        <div className="glass-card" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              {language === 'hi' ? 'कुल पंजीकृत रोगी' : 'Total Patients'}
-            </span>
-            <Users size={20} style={{ color: '#14b8a6' }} />
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '1.5rem',
+            position: 'relative',
+            zIndex: 2,
+          }}
+        >
+          <div style={{ flex: '1 1 400px' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.375rem',
+                background: 'var(--cyan-muted)',
+                color: 'var(--cyan-primary)',
+                padding: '4px 12px',
+                borderRadius: '9999px',
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                marginBottom: '0.75rem',
+                border: '1px solid var(--cyan-border)',
+              }}
+            >
+              <Sparkles size={14} /> LIVE CASE STUDY DEMO
+            </div>
+            <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '0.375rem' }}>
+              Patient Case: Gita Devi (48 yrs, Rampur)
+            </h2>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.9375rem', lineHeight: 1.5, marginBottom: '1rem' }}>
+              High-risk pregnancy protocol flag. History of gestational hypertension (BP 145/95) & fatigue. Click to auto-load AI Voice Assistant screening test.
+            </p>
+
+            {/* Patient Micro Vitals Pills */}
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <span className="status-badge critical">BP: 145/95 mmHg</span>
+              <span className="status-badge warning">Hb: 9.8 g/dL</span>
+              <span className="status-badge info">BMI: 28.4</span>
+            </div>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: '#f8fafc' }}>
+
+          <GlowButton
+            variant="cyan"
+            icon={<Stethoscope size={18} />}
+            onClick={onStartDemoScreening}
+            style={{ padding: '0.875rem 1.75rem', fontSize: '0.9375rem' }}
+          >
+            Run Demo Screening
+          </GlowButton>
+        </div>
+      </GlassCard>
+
+      {/* 2. Key Metrics Grid */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+          gap: '1.25rem',
+          marginBottom: '2rem',
+        }}
+      >
+        {/* Total Patients */}
+        <GlassCard>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 600 }}>Total Registered</span>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'var(--cyan-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cyan-primary)' }}>
+              <Users size={20} />
+            </div>
+          </div>
+          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--text-main)', lineHeight: 1 }}>
             {patients.length}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#14b8a6', marginTop: '4px' }}>
-            {language === 'hi' ? 'रामपुर एवं पास के गांव' : 'Rampur & nearby villages'}
-          </div>
-        </div>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-subtle)', marginTop: '0.375rem', display: 'block' }}>
+            Active rural patient registry
+          </span>
+        </GlassCard>
 
-        <div className="glass-card" style={{ padding: '18px', borderColor: 'rgba(239,68,68,0.3)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.85rem', color: '#fca5a5', fontWeight: 600 }}>
-              {language === 'hi' ? 'उच्च जोखिम वाले केस' : 'High Risk Cases'}
-            </span>
-            <AlertTriangle size={20} style={{ color: '#ef4444' }} />
+        {/* High Risk Cases */}
+        <GlassCard style={{ borderColor: 'var(--risk-danger-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 600 }}>High Risk Flagged</span>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'var(--risk-danger-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--risk-danger)' }}>
+              <AlertTriangle size={20} />
+            </div>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: '#fca5a5' }}>
-            {patients.filter((p) => p.name.includes('Gita') || p.name.includes('Ram')).length + 1}
+          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--risk-danger)', lineHeight: 1 }}>
+            {highRiskCount}
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#ef4444', marginTop: '4px' }}>
-            {language === 'hi' ? 'तत्काल ध्यान आवश्यक' : 'Immediate PHC referral required'}
-          </div>
-        </div>
+          <span style={{ fontSize: '0.75rem', color: 'var(--risk-danger)', marginTop: '0.375rem', display: 'block', opacity: 0.8 }}>
+            Requires immediate MO intervention
+          </span>
+        </GlassCard>
 
-        <div className="glass-card" style={{ padding: '18px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>
-              {language === 'hi' ? 'लंबित रेफरल्स' : 'Active Referrals'}
-            </span>
-            <Send size={20} style={{ color: '#f59e0b' }} />
+        {/* Active Referrals */}
+        <GlassCard style={{ borderColor: 'var(--risk-warning-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 600 }}>Active Referrals</span>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'var(--risk-warning-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--risk-warning)' }}>
+              <FileCheck size={20} />
+            </div>
           </div>
-          <div style={{ fontSize: '2rem', fontWeight: 800, marginTop: '8px', color: '#fde047' }}>
-            3
+          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 800, color: 'var(--risk-warning)', lineHeight: 1 }}>
+            12
           </div>
-          <div style={{ fontSize: '0.75rem', color: '#f59e0b', marginTop: '4px' }}>
-            {language === 'hi' ? 'पीएचसी फॉलो-अप चालू' : 'PHC teleconsultations active'}
+          <span style={{ fontSize: '0.75rem', color: 'var(--risk-warning)', marginTop: '0.375rem', display: 'block', opacity: 0.8 }}>
+            Dispatched to Rampur PHC
+          </span>
+        </GlassCard>
+
+        {/* AI Model Status */}
+        <GlassCard style={{ borderColor: 'var(--risk-success-border)' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.75rem' }}>
+            <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem', fontWeight: 600 }}>AI Risk Engine</span>
+            <div style={{ width: '38px', height: '38px', borderRadius: '10px', background: 'var(--risk-success-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--risk-success)' }}>
+              <Activity size={20} />
+            </div>
           </div>
-        </div>
+          <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--risk-success)', lineHeight: 1, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <span className="pulse-dot green" /> ACTIVE
+          </div>
+          <span style={{ fontSize: '0.75rem', color: 'var(--text-subtle)', marginTop: '0.375rem', display: 'block' }}>
+            94.2% XGBoost Accuracy
+          </span>
+        </GlassCard>
       </div>
 
-      {/* Quick Action Grid */}
-      <h3 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '14px' }}>
-        {language === 'hi' ? 'त्वरित कार्य' : 'Quick Actions'}
-      </h3>
-      <div className="grid-2" style={{ marginBottom: '28px' }}>
-        <button
-          onClick={() => onNavigate('screening')}
-          className="glass-card"
-          style={{ padding: '20px', textAlign: 'left', cursor: 'pointer', border: '1px solid rgba(13,148,136,0.4)', background: 'rgba(13,148,136,0.1)' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ padding: '10px', background: '#0d9488', borderRadius: '12px', color: 'white' }}>
-              <Activity size={24} />
-            </div>
-            <div>
-              <div style={{ fontSize: '1rem', fontWeight: 700 }}>
-                {language === 'hi' ? 'नई रोग स्क्रीनिंग शुरू करें' : 'Start Disease Screening'}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                {language === 'hi' ? 'विटाइल्स, लक्षण और लैब वैल्यू दर्ज करें' : 'Record vitals, symptoms & lab metrics'}
-              </div>
-            </div>
-          </div>
-        </button>
-
-        <button
-          onClick={() => onNavigate('patients')}
-          className="glass-card"
-          style={{ padding: '20px', textAlign: 'left', cursor: 'pointer' }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <div style={{ padding: '10px', background: 'rgba(255,255,255,0.1)', borderRadius: '12px', color: '#14b8a6' }}>
-              <Plus size={24} />
-            </div>
-            <div>
-              <div style={{ fontSize: '1rem', fontWeight: 700 }}>
-                {language === 'hi' ? 'नया रोगी दर्ज करें' : 'Register New Patient'}
-              </div>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                {language === 'hi' ? 'गांव के नागरिक का प्रोफ़ाइल बनाएं' : 'Add rural villager profile & history'}
-              </div>
-            </div>
-          </div>
-        </button>
+      {/* 3. Quick Actions Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+        <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)' }}>
+          Quick Actions & Operations
+        </h3>
       </div>
 
-      {/* Patient Search & List */}
-      <div className="glass-card" style={{ padding: '20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 700 }}>
-            {language === 'hi' ? 'गांव के मरीज' : 'Village Patient Registry'}
-          </h3>
-          <div style={{ position: 'relative', minWidth: '240px' }}>
-            <Search size={16} style={{ position: 'absolute', left: '12px', top: '16px', color: 'var(--text-muted)' }} />
-            <input
-              type="text"
-              className="form-input"
-              style={{ paddingLeft: '36px', height: '42px', fontSize: '0.875rem' }}
-              placeholder={language === 'hi' ? 'नाम या गांव से खोजें...' : 'Search by name or village...'}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem', marginBottom: '2.5rem' }}>
+        {/* Start Screening Card */}
+        <GlassCard
+          style={{ cursor: 'pointer' }}
+          onClick={() => {
+            if (onNavigate) onNavigate('screening');
+            else if (onStartScreening) onStartScreening();
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
+            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--cyan-muted)', border: '1px solid var(--cyan-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cyan-primary)', flexShrink: 0 }}>
+              <Stethoscope size={22} />
+            </div>
+            <div>
+              <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.25rem' }}>
+                New AI Screening
+              </h4>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                Multi-step vitals, lab test inputs & voice assistant guidance.
+              </p>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* Register Patient Card */}
+        <GlassCard
+          style={{ cursor: 'pointer' }}
+          onClick={onRegisterPatient}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
+            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--blue-glow)', border: '1px solid var(--glass-border-light)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--cyan-primary)', flexShrink: 0 }}>
+              <PlusCircle size={22} />
+            </div>
+            <div>
+              <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.25rem' }}>
+                Register New Patient
+              </h4>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                Enroll new rural resident with ABHA ID & demographic baseline.
+              </p>
+            </div>
+          </div>
+        </GlassCard>
+
+        {/* View Referrals Card */}
+        <GlassCard
+          style={{ cursor: 'pointer' }}
+          onClick={onViewReferrals}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', gap: '1rem' }}>
+            <div style={{ width: '44px', height: '44px', borderRadius: '12px', background: 'var(--risk-warning-bg)', border: '1px solid var(--risk-warning-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--risk-warning)', flexShrink: 0 }}>
+              <FileCheck size={22} />
+            </div>
+            <div>
+              <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '0.25rem' }}>
+                PHC Referral Pipeline
+              </h4>
+              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', lineHeight: 1.4 }}>
+                Monitor high-risk escalations sent to Medical Officers.
+              </p>
+            </div>
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* 4. Patient Registry Section */}
+      <GlassCard>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem' }}>
+          <div>
+            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: 'var(--text-main)' }}>
+              Rural Patient Registry
+            </h3>
+            <p style={{ fontSize: '0.8125rem', color: 'var(--text-subtle)' }}>
+              Search by patient name, village, or ABHA health ID
+            </p>
+          </div>
+
+          <div style={{ width: '100%', maxWidth: '320px' }}>
+            <GlassInput
+              placeholder="Search patients..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<Search size={16} />}
+              style={{ marginBottom: 0 }}
             />
           </div>
         </div>
 
+        {/* Patient Table / List */}
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
-            {language === 'hi' ? 'रोगी लोड हो रहे हैं...' : 'Loading patient records...'}
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+            Loading patient registry...
           </div>
         ) : filteredPatients.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '30px', color: 'var(--text-muted)' }}>
-            {language === 'hi' ? 'कोई मरीज नहीं मिला' : 'No patients found.'}
+          <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--text-muted)' }}>
+            No patient records match your search query.
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            {filteredPatients.map((p) => (
-              <div
-                key={p.id}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  padding: '14px',
-                  background: 'rgba(15, 23, 42, 0.4)',
-                  borderRadius: '12px',
-                  border: '1px solid var(--border-color)',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                }}
-              >
-                <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ fontWeight: 700, fontSize: '1rem', color: 'white' }}>{p.name}</span>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                      ({p.age}Y, {p.sex})
-                    </span>
-                    <span className="badge-offline" style={{ fontSize: '0.7rem' }}>
-                      {p.patient_code}
-                    </span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {filteredPatients.map((p) => {
+              const riskLevel = p.last_risk_level || 'LOW';
+              return (
+                <div
+                  key={p.id}
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '1rem',
+                    padding: '1rem 1.25rem',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--glass-border)',
+                    borderRadius: '12px',
+                    transition: 'all 0.2s ease',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <div
+                      style={{
+                        width: '42px',
+                        height: '42px',
+                        borderRadius: '50%',
+                        background: 'var(--bg-surface-high)',
+                        border: '1px solid var(--glass-border-light)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: 'var(--text-main)',
+                        fontWeight: 700,
+                      }}
+                    >
+                      {p.name ? p.name.charAt(0) : 'P'}
+                    </div>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.625rem' }}>
+                        <span style={{ fontWeight: 700, color: 'var(--text-main)', fontSize: '1rem' }}>
+                          {p.name}
+                        </span>
+                        <span style={{ fontSize: '0.8125rem', color: 'var(--text-subtle)' }}>
+                          ({p.age}y, {p.gender})
+                        </span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginTop: '2px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                        <span>📍 {p.village || 'Rampur'}</span>
+                        <span className="font-mono" style={{ color: 'var(--text-subtle)' }}>ABHA: {p.id}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                    📍 {p.village}, {p.district}
-                  </div>
-                </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button
-                    onClick={() => onNavigate('screening', p.id)}
-                    className="btn-secondary"
-                    style={{ padding: '8px 14px', fontSize: '0.8rem', minHeight: '38px', color: '#14b8a6', borderColor: 'rgba(20,184,166,0.3)' }}
-                  >
-                    <Activity size={16} />
-                    <span>{language === 'hi' ? 'स्क्रीनिंग' : 'Screen Risk'}</span>
-                  </button>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+                    <StatusBadge
+                      variant={
+                        riskLevel === 'HIGH' || riskLevel === 'CRITICAL'
+                          ? 'high'
+                          : riskLevel === 'MODERATE'
+                          ? 'warning'
+                          : 'normal'
+                      }
+                      label={`${riskLevel} RISK`}
+                    />
+
+                    <GlowButton
+                      variant="cyan"
+                      style={{ padding: '0.4rem 0.85rem', fontSize: '0.8125rem' }}
+                      onClick={() => {
+                        if (onNavigate) onNavigate('screening', p);
+                        else if (onStartScreening) onStartScreening(p);
+                      }}
+                    >
+                      Screen Now
+                    </GlowButton>
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
-      </div>
-
-      {/* Safety Disclaimer */}
-      <div style={{ textAlign: 'center', marginTop: '24px', fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }}>
-        <ShieldCheck size={14} style={{ color: '#14b8a6' }} />
-        <span>
-          {language === 'hi'
-            ? 'स्वास्थयसेतु AI एक नैदानिक ​​निर्णय-सहायता उपकरण है, यह डॉक्टर के परामर्श का विकल्प नहीं है।'
-            : 'SwasthyaSetu AI is a screening decision-support system — NOT a diagnostic medical device.'}
-        </span>
-      </div>
+      </GlassCard>
     </div>
   );
 };

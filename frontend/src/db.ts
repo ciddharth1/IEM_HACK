@@ -72,19 +72,40 @@ export interface LocalSyncQueue {
   created_at: string;
 }
 
+export interface LocalReferral {
+  id: string;
+  patient_id: string;
+  screening_id: string;
+  patient_name?: string;
+  patient_age?: number;
+  patient_gender?: string;
+  referred_by: string;
+  referred_by_name?: string;
+  phc_id: string;
+  urgency?: 'LOW' | 'MODERATE' | 'HIGH' | 'EMERGENCY';
+  reason?: string;
+  clinical_notes?: string;
+  status: 'PENDING' | 'ACKNOWLEDGED' | 'SCHEDULED' | 'COMPLETED';
+  notes: string;
+  created_at: string;
+  updated_at?: string;
+}
+
 class SwasthyaSetuDB extends Dexie {
   patients!: Table<LocalPatient>;
   screenings!: Table<LocalScreening>;
   riskAssessments!: Table<LocalRiskAssessment>;
   syncQueue!: Table<LocalSyncQueue>;
+  referrals!: Table<LocalReferral>;
 
   constructor() {
     super('SwasthyaSetuOfflineDB');
-    this.version(1).stores({
+    this.version(2).stores({
       patients: 'id, patient_code, village, sync_status, created_at',
       screenings: 'id, patient_id, screened_by, sync_status, created_at',
       riskAssessments: 'id, screening_id, patient_id, risk_level, created_at',
       syncQueue: '++id, entity_type, entity_id, created_at',
+      referrals: 'id, patient_id, phc_id, status, created_at',
     });
   }
 }

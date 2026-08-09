@@ -1,495 +1,607 @@
 import React, { useState, useEffect } from 'react';
-import { Activity, ArrowRight, ArrowLeft, Check, AlertTriangle, Thermometer, Heart, Scale, Droplet, Sparkles } from 'lucide-react';
-import { fetchPatients, createScreening } from '../api';
-import { LocalPatient } from '../db';
-import { RiskResultCard } from './RiskResultCard';
+import {
+  Stethoscope,
+  Activity,
+  Heart,
+  Thermometer,
+  Scale,
+  Zap,
+  ArrowRight,
+  ArrowLeft,
+  CheckCircle2,
+  AlertTriangle,
+  User,
+  Shield,
+  FileSpreadsheet,
+} from 'lucide-react';
+import { createScreening, getPatients } from '../api';
+import { GlassCard } from './ui/GlassCard';
+import { GlowButton } from './ui/GlowButton';
+import { Stepper } from './ui/Stepper';
+import { GlassInput } from './ui/GlassInput';
 import { VoiceInput } from './VoiceInput';
-
+import { RiskResultCard } from './RiskResultCard';
+import { DocumentOCR, ExtractedVitals } from './DocumentOCR';
 
 interface ScreeningFlowProps {
-  initialPatientId?: string;
-  onFinish: () => void;
-  language: 'en' | 'hi';
+  initialPatient?: any;
+  language: 'en' | 'hi' | 'bn';
+  onCompleted?: () => void;
 }
 
-export const ScreeningFlow: React.FC<ScreeningFlowProps> = ({ initialPatientId, onFinish, language }) => {
-  const [step, setStep] = useState<number>(1);
-  const [patients, setPatients] = useState<LocalPatient[]>([]);
-  const [selectedPatientId, setSelectedPatientId] = useState<string>(initialPatientId || '');
+export const ScreeningFlow: React.FC<ScreeningFlowProps> = ({
+  initialPatient,
+  language,
+  onCompleted,
+}) => {
+  const [currentStep, setCurrentStep] = useState(1);
+  const [patients, setPatients] = useState<any[]>([]);
+  const [selectedPatient, setSelectedPatient] = useState<any>(initialPatient || null);
+  const [showOcrModal, setShowOcrModal] = useState(false);
 
-  // Screening Data State
+  // Form State
   const [vitals, setVitals] = useState({
-    systolic_bp: 138,
-    diastolic_bp: 88,
-    heart_rate: 82,
-    spo2: 97,
-    temperature: 98.4,
-    height: 155,
-    weight: 62,
-    bmi: 25.8,
+    systolic_bp: 120,
+    diastolic_bp: 80,
+    heart_rate: 72,
+    spo2: 98,
+    temperature: 98.6,
+    height: 165,
+    weight: 65,
+    bmi: 23.9,
   });
 
   const [labValues, setLabValues] = useState({
-    hemoglobin: 9.8,
-    fasting_blood_sugar: 135,
-    hba1c: 6.8,
-    cholesterol: 210,
+    fasting_blood_sugar: 95,
+    hemoglobin: 12.5,
+    urine_protein: 'Negative',
+    serum_creatinine: 0.9,
+    platelets: 250000,
   });
 
-  const [symptoms, setSymptoms] = useState<string[]>([
-    'Fatigue',
-    'Frequent Urination',
-    'Mild Dizziness',
-  ]);
-
+  const [symptoms, setSymptoms] = useState<string[]>([]);
   const [lifestyle, setLifestyle] = useState({
-    diet_type: 'VEGETARIAN',
-    physical_activity: 'LOW',
-    tobacco_use: false,
-    alcohol_use: false,
+    smoking: false,
+    alcohol: false,
+    physical_activity: 'Moderate',
   });
 
   const [familyHistory, setFamilyHistory] = useState({
-    diabetes: true,
-    hypertension: true,
+    diabetes: false,
+    hypertension: false,
     cvd: false,
     anemia: false,
   });
 
-  const [notes, setNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [riskResults, setRiskResults] = useState<any[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [assessmentResult, setAssessmentResult] = useState<any>(null);
 
   useEffect(() => {
-    fetchPatients().then((p) => {
-      setPatients(p);
-      if (initialPatientId) {
-        const match = p.find((pat) => pat.id === initialPatientId);
-        if (match) {
-          setSelectedPatientId(match.id);
-        } else if (p.length > 0) {
-          setSelectedPatientId(p[0].id);
-        } else {
-          setSelectedPatientId(initialPatientId);
-        }
-      } else if (p.length > 0) {
-        const gita = p.find((pat) => pat.name.toLowerCase().includes('gita')) || p[0];
-        setSelectedPatientId(gita.id);
-      }
-    });
-  }, [initialPatientId]);
+    loadPatients();
+  }, []);
 
-  // Compute BMI dynamically
+  useEffect(() => {
+    if (initialPatient) {
+      setSelectedPatient(initialPatient);
+    }
+  }, [initialPatient]);
+
+  // Recalculate BMI on height/weight change
   useEffect(() => {
     if (vitals.height > 0 && vitals.weight > 0) {
-      const hM = vitals.height / 100;
-      const computedBmi = Number((vitals.weight / (hM * hM)).toFixed(1));
-      setVitals((prev) => ({ ...prev, bmi: computedBmi }));
+      const hMeter = vitals.height / 100;
+      const bmiVal = Number((vitals.weight / (hMeter * hMeter)).toFixed(1));
+      setVitals((prev) => ({ ...prev, bmi: bmiVal }));
     }
   }, [vitals.height, vitals.weight]);
 
-  const availableSymptoms = [
-    { id: 'Fatigue', label: language === 'hi' ? 'थकावट / कमजोरी (Fatigue)' : 'Fatigue / Weakness' },
-    { id: 'Frequent Urination', label: language === 'hi' ? 'बार-बार पेशाब (Polyuria)' : 'Frequent Urination' },
-    { id: 'Excessive Thirst', label: language === 'hi' ? 'अत्यधिक प्यास (Polydipsia)' : 'Excessive Thirst' },
-    { id: 'Mild Dizziness', label: language === 'hi' ? 'चक्कर आना (Dizziness)' : 'Mild Dizziness' },
-    { id: 'Chest Pain', label: language === 'hi' ? 'छाती में दर्द (Chest Pain - Alert!)' : 'Chest Pain / Pressure' },
-    { id: 'Shortness of Breath', label: language === 'hi' ? 'सांस लेने में तकलीफ' : 'Shortness of Breath' },
-    { id: 'Palpitations', label: language === 'hi' ? 'घबराहट / दिल की धड़कन' : 'Palpitations' },
-    { id: 'Blurred Vision', label: language === 'hi' ? 'धुंधली दृष्टि' : 'Blurred Vision' },
-    { id: 'Pale Skin', label: language === 'hi' ? 'त्वचा या नाखूनों का पीलापन (Pale Skin)' : 'Pale Skin / Conjunctiva' },
-  ];
-
-  const toggleSymptom = (symId: string) => {
-    if (symptoms.includes(symId)) {
-      setSymptoms(symptoms.filter((s) => s !== symId));
-    } else {
-      setSymptoms([...symptoms, symId]);
+  const loadPatients = async () => {
+    try {
+      const list = await getPatients();
+      setPatients(list);
+      if (!selectedPatient && list.length > 0) {
+        setSelectedPatient(list[0]);
+      }
+    } catch (e) {
+      console.error('Error fetching patients for screening:', e);
     }
+  };
+
+  const handleVoiceExtracted = (extracted: any) => {
+    if (extracted.vitals) {
+      setVitals((prev) => ({ ...prev, ...extracted.vitals }));
+    }
+    if (extracted.labValues) {
+      setLabValues((prev) => ({ ...prev, ...extracted.labValues }));
+    }
+    if (extracted.symptoms) {
+      setSymptoms((prev) => Array.from(new Set([...prev, ...extracted.symptoms])));
+    }
+    if (extracted.familyHistory) {
+      setFamilyHistory((prev) => ({ ...prev, ...extracted.familyHistory }));
+    }
+  };
+
+  const handleOcrExtracted = (data: ExtractedVitals) => {
+    setVitals((prev) => ({
+      ...prev,
+      systolic_bp: data.sysBP || prev.systolic_bp,
+      diastolic_bp: data.diaBP || prev.diastolic_bp,
+      weight: data.weight || prev.weight,
+      height: data.height || prev.height,
+    }));
+    setLabValues((prev) => ({
+      ...prev,
+      fasting_blood_sugar: data.bloodGlucose || prev.fasting_blood_sugar,
+      hemoglobin: data.hemoglobin || prev.hemoglobin,
+    }));
+    if (data.symptoms && data.symptoms.length > 0) {
+      setSymptoms((prev) => Array.from(new Set([...prev, ...data.symptoms!])));
+    }
+    setShowOcrModal(false);
+  };
+
+  const toggleSymptom = (sym: string) => {
+    setSymptoms((prev) =>
+      prev.includes(sym) ? prev.filter((s) => s !== sym) : [...prev, sym]
+    );
   };
 
   const handleRunAssessment = async () => {
-    if (!selectedPatientId) {
-      alert('Please select a patient first.');
-      return;
-    }
-    setSubmitting(true);
-
+    setLoading(true);
     try {
-      const res = await createScreening(
-        selectedPatientId,
+      const payload = {
+        patient_id: selectedPatient?.id || 'P-GITA-001',
+        patient_name: selectedPatient?.name || 'Gita Devi',
+        patient_age: selectedPatient?.age || 48,
+        patient_gender: selectedPatient?.gender || 'Female',
+        village: selectedPatient?.village || 'Rampur',
         vitals,
+        lab_values: labValues,
         symptoms,
-        labValues,
         lifestyle,
-        familyHistory,
-        notes
-      );
-      setRiskResults(res.riskAssessments);
+        family_history: familyHistory,
+      };
+
+      const result = await createScreening(payload);
+      setAssessmentResult(result);
     } catch (e) {
-      alert('Failed to evaluate risk screening.');
+      console.error('Error creating screening assessment:', e);
     } finally {
-      setSubmitting(false);
+      setLoading(false);
     }
   };
 
-  const selectedPatient = patients.find((p) => p.id === selectedPatientId);
-
-  if (riskResults) {
+  if (assessmentResult) {
     return (
-      <RiskResultCard
-        patient={selectedPatient}
-        riskAssessments={riskResults}
-        onReset={() => {
-          setRiskResults(null);
-          setStep(1);
-        }}
-        language={language}
-      />
+      <div style={{ paddingBottom: '5rem' }}>
+        <RiskResultCard
+          result={assessmentResult}
+          patient={selectedPatient}
+          language={language}
+          onReset={() => {
+            setAssessmentResult(null);
+            setCurrentStep(1);
+            if (onCompleted) onCompleted();
+          }}
+        />
+      </div>
     );
   }
 
+  const steps = [
+    { id: 1, label: 'Patient & Vitals', sublabel: 'Basic measurements' },
+    { id: 2, label: 'Lab Values', sublabel: 'Blood & urine markers' },
+    { id: 3, label: 'Symptoms & History', sublabel: 'Voice Copilot' },
+    { id: 4, label: 'AI Risk Engine', sublabel: 'Review & Run' },
+  ];
+
   return (
-    <div style={{ padding: '20px 16px', maxWidth: '720px', margin: '0 auto' }}>
-      {/* Wizard Progress Bar */}
-      <div style={{ marginBottom: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-          <span>Step {step} of 4</span>
-          <span style={{ fontWeight: 700, color: '#14b8a6' }}>
-            {step === 1 && (language === 'hi' ? '1. मरीज एवं विटाइल्स' : '1. Patient & Vitals')}
-            {step === 2 && (language === 'hi' ? '2. लैब परीक्षण मान' : '2. Lab Metrics')}
-            {step === 3 && (language === 'hi' ? '3. लक्षण एवं जीवनशैली' : '3. Symptoms & Lifestyle')}
-            {step === 4 && (language === 'hi' ? '4. समीक्षा एवं AI विश्लेषण' : '4. Review & AI Run')}
-          </span>
+    <div style={{ maxWidth: '900px', margin: '0 auto', paddingBottom: '5rem' }}>
+      {/* Step Header */}
+      <GlassCard style={{ marginBottom: '1.5rem', textAlign: 'center' }}>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', background: 'rgba(0, 220, 230, 0.15)', color: '#00F2FE', padding: '4px 14px', borderRadius: '9999px', fontSize: '0.75rem', fontWeight: 700, marginBottom: '0.5rem' }}>
+          <Zap size={14} /> MULTI-DISEASE EARLY DETECTION WIZARD
         </div>
-        <div style={{ height: '6px', background: 'rgba(255,255,255,0.1)', borderRadius: '99px', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${(step / 4) * 100}%`, background: 'linear-gradient(90deg, #0d9488, #14b8a6)', transition: 'width 0.3s ease' }} />
-        </div>
-      </div>
+        <h2 style={{ fontSize: '1.5rem', fontWeight: 800, color: '#FFFFFF' }}>
+          AI Clinical Screening Assessment
+        </h2>
+        <p style={{ fontSize: '0.875rem', color: '#B9CACB', marginTop: '4px' }}>
+          Real-time risk scoring for Diabetes, Hypertension, Anemia & CVD
+        </p>
 
-      <div className="glass-card" style={{ padding: '24px' }}>
-        {step < 4 && (
-          <VoiceInput
-            language={language}
-            onExtracted={(data) => {
-              if (data.vitals) {
-                setVitals((prev) => ({ ...prev, ...data.vitals }));
-              }
-              if (data.labValues) {
-                setLabValues((prev) => ({ ...prev, ...data.labValues }));
-              }
-              if (data.symptoms) {
-                setSymptoms((prev) => Array.from(new Set([...prev, ...(data.symptoms || [])])));
-              }
-              if (data.familyHistory) {
-                setFamilyHistory((prev) => ({ ...prev, ...data.familyHistory }));
-              }
-            }}
-          />
-        )}
+        <Stepper
+          steps={steps}
+          currentStep={currentStep}
+          onStepClick={(sId) => setCurrentStep(sId)}
+        />
+      </GlassCard>
 
-        {/* STEP 1: PATIENT & VITALS */}
+      {/* Voice Assistant Integration */}
+      <VoiceInput language={language} onExtracted={handleVoiceExtracted} />
 
-        {step === 1 && (
-          <div>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Heart style={{ color: '#14b8a6' }} />
-              <span>{language === 'hi' ? 'मरीज का चयन एवं विटाइल्स' : 'Select Patient & Physical Vitals'}</span>
-            </h2>
+      {/* STEP 1: Patient Selection & Vitals */}
+      {currentStep === 1 && (
+        <GlassCard>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.25rem' }}>
+            <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#FFFFFF', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <User size={20} color="#00DCE6" /> Step 1: Patient Selection & Baseline Vitals
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowOcrModal(!showOcrModal)}
+              style={{
+                background: 'linear-gradient(135deg, rgba(0, 220, 230, 0.2), rgba(123, 97, 255, 0.2))',
+                border: '1px solid rgba(0, 220, 230, 0.4)',
+                color: '#00F2FE',
+                padding: '6px 14px',
+                borderRadius: '10px',
+                fontSize: '0.8125rem',
+                fontWeight: 700,
+                cursor: 'pointer',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '6px',
+                boxShadow: '0 4px 16px rgba(0, 220, 230, 0.2)',
+              }}
+            >
+              <span>📄 Scan Lab Report / Prescription</span>
+            </button>
+          </div>
 
-            <div style={{ marginBottom: '20px' }}>
-              <label className="form-label">{language === 'hi' ? 'स्क्रीनिंग के लिए मरीज चुनें *' : 'Target Patient *'}</label>
+          {/* OCR Scanner Modal */}
+          {showOcrModal && (
+            <div style={{ marginBottom: '1.5rem' }}>
+              <DocumentOCR
+                language={language as any}
+                onExtracted={handleOcrExtracted}
+                onClose={() => setShowOcrModal(false)}
+              />
+            </div>
+          )}
+
+          {/* Patient Selector */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label className="form-label">Selected Patient</label>
+            <select
+              className="form-select"
+              value={selectedPatient?.id || ''}
+              onChange={(e) => {
+                const found = patients.find((p) => p.id === e.target.value);
+                if (found) setSelectedPatient(found);
+              }}
+              style={{
+                width: '100%',
+                color: '#FFFFFF',
+                background: 'rgba(19, 27, 28, 0.95)',
+                border: '1px solid rgba(0, 220, 230, 0.3)',
+                borderRadius: '8px',
+                padding: '0.75rem 1rem',
+                fontSize: '0.9375rem',
+                cursor: 'pointer',
+              }}
+            >
+              {patients.length === 0 ? (
+                <option value="" disabled style={{ background: '#131B1C', color: '#8E9D9D' }}>
+                  Loading patient records...
+                </option>
+              ) : (
+                patients.map((p) => (
+                  <option key={p.id} value={p.id} style={{ background: '#131B1C', color: '#FFFFFF', padding: '8px' }}>
+                    {p.name} ({p.age}y, {p.sex || p.gender || 'Female'}) — {p.village} [{p.patient_code || p.id}]
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+
+          {/* Vitals Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '1rem' }}>
+            <GlassInput
+              label="Systolic BP"
+              type="number"
+              fontMono
+              unit="mmHg"
+              hint="Normal: 90 - 120"
+              value={vitals.systolic_bp}
+              onChange={(e) => setVitals({ ...vitals, systolic_bp: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Diastolic BP"
+              type="number"
+              fontMono
+              unit="mmHg"
+              hint="Normal: 60 - 80"
+              value={vitals.diastolic_bp}
+              onChange={(e) => setVitals({ ...vitals, diastolic_bp: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Pulse / Heart Rate"
+              type="number"
+              fontMono
+              unit="bpm"
+              hint="Normal: 60 - 100"
+              value={vitals.heart_rate}
+              onChange={(e) => setVitals({ ...vitals, heart_rate: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="SpO2 Oxygen Saturation"
+              type="number"
+              fontMono
+              unit="%"
+              hint="Normal: 95 - 100%"
+              value={vitals.spo2}
+              onChange={(e) => setVitals({ ...vitals, spo2: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Body Temperature"
+              type="number"
+              step="0.1"
+              fontMono
+              unit="°F"
+              hint="Normal: 97.8 - 99.1"
+              value={vitals.temperature}
+              onChange={(e) => setVitals({ ...vitals, temperature: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Height"
+              type="number"
+              fontMono
+              unit="cm"
+              value={vitals.height}
+              onChange={(e) => setVitals({ ...vitals, height: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Weight"
+              type="number"
+              fontMono
+              unit="kg"
+              value={vitals.weight}
+              onChange={(e) => setVitals({ ...vitals, weight: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Calculated BMI"
+              type="number"
+              fontMono
+              unit="kg/m²"
+              disabled
+              value={vitals.bmi}
+            />
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '1.5rem' }}>
+            <GlowButton variant="cyan" icon={<ArrowRight size={18} />} onClick={() => setCurrentStep(2)}>
+              Next: Lab Values
+            </GlowButton>
+          </div>
+        </GlassCard>
+      )}
+
+      {/* STEP 2: Lab Values */}
+      {currentStep === 2 && (
+        <GlassCard>
+          <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#FFFFFF', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <FileSpreadsheet size={20} color="#00DCE6" /> Step 2: Diagnostic Lab Values
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+            <GlassInput
+              label="Fasting Blood Sugar"
+              type="number"
+              fontMono
+              unit="mg/dL"
+              hint="Normal: 70 - 100 mg/dL"
+              value={labValues.fasting_blood_sugar}
+              onChange={(e) => setLabValues({ ...labValues, fasting_blood_sugar: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Hemoglobin (Hb)"
+              type="number"
+              step="0.1"
+              fontMono
+              unit="g/dL"
+              hint="Normal: 12 - 16 g/dL"
+              value={labValues.hemoglobin}
+              onChange={(e) => setLabValues({ ...labValues, hemoglobin: Number(e.target.value) })}
+            />
+            <div>
+              <label className="form-label">Urine Protein Dipstick</label>
               <select
-                className="form-input"
-                value={selectedPatientId}
-                onChange={(e) => setSelectedPatientId(e.target.value)}
+                className="form-select"
+                value={labValues.urine_protein}
+                onChange={(e) => setLabValues({ ...labValues, urine_protein: e.target.value })}
               >
-                {patients.length === 0 && (
-                  <option value={selectedPatientId || 'p-gita-demo'}>
-                    Gita Devi (52Y, FEMALE) — 📍 Kalyani (Demo Case Scenario)
-                  </option>
-                )}
-                {patients.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.age}Y, {p.sex}) — 📍 {p.village}
-                  </option>
-                ))}
+                <option value="Negative">Negative (Normal)</option>
+                <option value="Trace">Trace (+)</option>
+                <option value="Positive (+1)">Positive (+1)</option>
+                <option value="Positive (+2)">Positive (+2)</option>
+                <option value="Positive (+3)">Positive (+3)</option>
               </select>
             </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'सिस्टोलिक BP (mmHg)' : 'Systolic BP (mmHg)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={vitals.systolic_bp}
-                  onChange={(e) => setVitals({ ...vitals, systolic_bp: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'डायस्टोलिक BP (mmHg)' : 'Diastolic BP (mmHg)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={vitals.diastolic_bp}
-                  onChange={(e) => setVitals({ ...vitals, diastolic_bp: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '14px', marginBottom: '14px' }}>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'पल्स रेट (bpm)' : 'Heart Rate (bpm)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={vitals.heart_rate}
-                  onChange={(e) => setVitals({ ...vitals, heart_rate: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'ऑक्सीजन SpO2 (%)' : 'SpO2 (%)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={vitals.spo2}
-                  onChange={(e) => setVitals({ ...vitals, spo2: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'तापमान (°F)' : 'Temp (°F)'}</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  className="form-input"
-                  value={vitals.temperature}
-                  onChange={(e) => setVitals({ ...vitals, temperature: Number(e.target.value) })}
-                />
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '14px', marginBottom: '20px' }}>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'ऊंचाई (cm)' : 'Height (cm)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={vitals.height}
-                  onChange={(e) => setVitals({ ...vitals, height: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'वजन (kg)' : 'Weight (kg)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={vitals.weight}
-                  onChange={(e) => setVitals({ ...vitals, weight: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'गणित BMI' : 'Computed BMI'}</label>
-                <div className="form-input" style={{ background: 'rgba(255,255,255,0.05)', fontWeight: 700, color: vitals.bmi >= 25 ? '#fde047' : '#5eead4', display: 'flex', alignItems: 'center' }}>
-                  {vitals.bmi} {vitals.bmi >= 25 ? '(Overweight)' : ''}
-                </div>
-              </div>
-            </div>
+            <GlassInput
+              label="Serum Creatinine"
+              type="number"
+              step="0.1"
+              fontMono
+              unit="mg/dL"
+              hint="Normal: 0.6 - 1.2"
+              value={labValues.serum_creatinine}
+              onChange={(e) => setLabValues({ ...labValues, serum_creatinine: Number(e.target.value) })}
+            />
+            <GlassInput
+              label="Platelet Count"
+              type="number"
+              fontMono
+              unit="/µL"
+              hint="Normal: 150k - 450k"
+              value={labValues.platelets}
+              onChange={(e) => setLabValues({ ...labValues, platelets: Number(e.target.value) })}
+            />
           </div>
-        )}
 
-        {/* STEP 2: LAB VALUES */}
-        {step === 2 && (
-          <div>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Droplet style={{ color: '#ef4444' }} />
-              <span>{language === 'hi' ? 'रक्त एवं प्रयोगशाला परीक्षण मान' : 'Point-of-Care Lab Values'}</span>
-            </h2>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'हीमोग्लोबिन Hemoglobin (g/dL)' : 'Hemoglobin (g/dL)'}</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  className="form-input"
-                  value={labValues.hemoglobin}
-                  onChange={(e) => setLabValues({ ...labValues, hemoglobin: Number(e.target.value) })}
-                />
-                <span style={{ fontSize: '0.75rem', color: labValues.hemoglobin < 11 ? '#ef4444' : 'var(--text-muted)' }}>
-                  {labValues.hemoglobin < 11 ? '⚠️ Anemia threshold (<11 g/dL)' : 'Normal range: 12-15 g/dL'}
-                </span>
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'फास्टिंग शुगर FBS (mg/dL)' : 'Fasting Sugar (mg/dL)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={labValues.fasting_blood_sugar}
-                  onChange={(e) => setLabValues({ ...labValues, fasting_blood_sugar: Number(e.target.value) })}
-                />
-                <span style={{ fontSize: '0.75rem', color: labValues.fasting_blood_sugar >= 126 ? '#ef4444' : 'var(--text-muted)' }}>
-                  {labValues.fasting_blood_sugar >= 126 ? '⚠️ Diabetic threshold (≥126 mg/dL)' : 'Normal: <100 mg/dL'}
-                </span>
-              </div>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '20px' }}>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'HbA1c (%)' : 'HbA1c (%)'}</label>
-                <input
-                  type="number"
-                  step="0.1"
-                  className="form-input"
-                  value={labValues.hba1c}
-                  onChange={(e) => setLabValues({ ...labValues, hba1c: Number(e.target.value) })}
-                />
-              </div>
-              <div>
-                <label className="form-label">{language === 'hi' ? 'कुल कोलेस्ट्रॉल Cholesterol (mg/dL)' : 'Total Cholesterol (mg/dL)'}</label>
-                <input
-                  type="number"
-                  className="form-input"
-                  value={labValues.cholesterol}
-                  onChange={(e) => setLabValues({ ...labValues, cholesterol: Number(e.target.value) })}
-                />
-              </div>
-            </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+            <GlowButton variant="secondary" icon={<ArrowLeft size={18} />} onClick={() => setCurrentStep(1)}>
+              Back
+            </GlowButton>
+            <GlowButton variant="cyan" icon={<ArrowRight size={18} />} onClick={() => setCurrentStep(3)}>
+              Next: Symptoms
+            </GlowButton>
           </div>
-        )}
+        </GlassCard>
+      )}
 
-        {/* STEP 3: SYMPTOMS & LIFESTYLE */}
-        {step === 3 && (
-          <div>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Activity style={{ color: '#f59e0b' }} />
-              <span>{language === 'hi' ? 'लक्षण एवं जीवनशैली चेकलिस्ट' : 'Reported Symptoms & Risk Factors'}</span>
-            </h2>
+      {/* STEP 3: Symptoms & History */}
+      {currentStep === 3 && (
+        <GlassCard>
+          <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#FFFFFF', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Activity size={20} color="#00DCE6" /> Step 3: Reported Symptoms & Medical History
+          </h3>
 
-            <label className="form-label" style={{ marginBottom: '10px' }}>
-              {language === 'hi' ? 'मरीज द्वारा बताए गए लक्षण चुनें:' : 'Select Patient Symptoms:'}
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px', marginBottom: '24px' }}>
-              {availableSymptoms.map((sym) => {
-                const isSelected = symptoms.includes(sym.id);
+          {/* Symptoms Checklist */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label className="form-label" style={{ marginBottom: '0.75rem' }}>Observed Clinical Symptoms</label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '0.75rem' }}>
+              {[
+                'Fatigue',
+                'Excessive Thirst',
+                'Frequent Urination',
+                'Chest Pain',
+                'Shortness of Breath',
+                'Mild Dizziness',
+                'Palpitations',
+                'Blurred Vision',
+                'Pedal Edema (Leg Swelling)',
+                'Pale Skin',
+              ].map((sym) => {
+                const isSelected = symptoms.includes(sym);
                 return (
                   <button
-                    key={sym.id}
+                    key={sym}
                     type="button"
-                    onClick={() => toggleSymptom(sym.id)}
-                    className="glass-card"
+                    onClick={() => toggleSymptom(sym)}
                     style={{
-                      padding: '12px',
-                      fontSize: '0.85rem',
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      borderColor: isSelected ? '#14b8a6' : undefined,
-                      background: isSelected ? 'rgba(13,148,136,0.25)' : undefined,
-                      color: isSelected ? '#5eead4' : 'var(--text-main)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.625rem',
+                      padding: '0.75rem 1rem',
+                      borderRadius: '10px',
+                      border: isSelected
+                        ? '1px solid #00DCE6'
+                        : '1px solid rgba(255, 255, 255, 0.08)',
+                      background: isSelected
+                        ? 'rgba(0, 220, 230, 0.15)'
+                        : 'rgba(13, 21, 21, 0.6)',
+                      color: isSelected ? '#00F2FE' : '#B9CACB',
                       fontWeight: isSelected ? 700 : 500,
+                      fontSize: '0.875rem',
+                      cursor: 'pointer',
+                      textAlign: 'left',
+                      transition: 'all 0.2s ease',
                     }}
                   >
-                    {isSelected ? '✓ ' : '+ '}
-                    {sym.label}
+                    <span style={{ fontSize: '1rem' }}>{isSelected ? '☑' : '☐'}</span>
+                    <span>{sym}</span>
                   </button>
                 );
               })}
             </div>
+          </div>
 
-            {/* Family History */}
-            <label className="form-label" style={{ marginBottom: '10px' }}>
-              {language === 'hi' ? 'पारिवारिक स्वास्थ्य इतिहास:' : 'Family Medical History:'}
-            </label>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', marginBottom: '20px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.875rem' }}>
-                <input
-                  type="checkbox"
-                  checked={familyHistory.diabetes}
-                  onChange={(e) => setFamilyHistory({ ...familyHistory, diabetes: e.target.checked })}
-                  style={{ accentColor: '#0d9488' }}
-                />
-                <span>{language === 'hi' ? 'मधुमेह (Diabetes in family)' : 'Diabetes in family'}</span>
-              </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.875rem' }}>
-                <input
-                  type="checkbox"
-                  checked={familyHistory.hypertension}
-                  onChange={(e) => setFamilyHistory({ ...familyHistory, hypertension: e.target.checked })}
-                  style={{ accentColor: '#0d9488' }}
-                />
-                <span>{language === 'hi' ? 'उच्च रक्तचाप (Hypertension in family)' : 'Hypertension in family'}</span>
-              </label>
+          {/* Family History */}
+          <div style={{ marginBottom: '1.5rem' }}>
+            <label className="form-label" style={{ marginBottom: '0.75rem' }}>Family Medical History</label>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1rem' }}>
+              {Object.entries({
+                diabetes: 'Diabetes Mellitus',
+                hypertension: 'Hypertension',
+                cvd: 'Cardiovascular Disease',
+                anemia: 'Severe Anemia',
+              }).map(([key, label]) => {
+                const isChecked = (familyHistory as any)[key];
+                return (
+                  <label
+                    key={key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      fontSize: '0.875rem',
+                      color: isChecked ? '#00F2FE' : '#B9CACB',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isChecked}
+                      onChange={(e) =>
+                        setFamilyHistory({ ...familyHistory, [key]: e.target.checked })
+                      }
+                      style={{ accentColor: '#00DCE6' }}
+                    />
+                    <span>{label}</span>
+                  </label>
+                );
+              })}
             </div>
           </div>
-        )}
 
-        {/* STEP 4: REVIEW & SUBMIT */}
-        {step === 4 && (
-          <div>
-            <h2 style={{ fontSize: '1.3rem', fontWeight: 800, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Sparkles style={{ color: '#14b8a6' }} />
-              <span>{language === 'hi' ? 'AI रोग जोखिम मॉडल चलाएं' : 'Execute AI Multi-Disease Model'}</span>
-            </h2>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1.5rem' }}>
+            <GlowButton variant="secondary" icon={<ArrowLeft size={18} />} onClick={() => setCurrentStep(2)}>
+              Back
+            </GlowButton>
+            <GlowButton variant="cyan" icon={<ArrowRight size={18} />} onClick={() => setCurrentStep(4)}>
+              Next: Review & AI Run
+            </GlowButton>
+          </div>
+        </GlassCard>
+      )}
 
-            <div style={{ background: 'rgba(15,23,42,0.6)', padding: '16px', borderRadius: '12px', marginBottom: '20px', fontSize: '0.9rem' }}>
-              <div style={{ fontWeight: 700, color: 'white', marginBottom: '8px' }}>
-                👤 Patient: {selectedPatient?.name} ({selectedPatient?.age}Y, {selectedPatient?.sex})
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', color: 'var(--text-muted)', fontSize: '0.85rem' }}>
-                <div>🩸 BP: {vitals.systolic_bp}/{vitals.diastolic_bp} mmHg</div>
-                <div>🩸 Fasting Sugar: {labValues.fasting_blood_sugar} mg/dL</div>
-                <div>🩺 Hemoglobin: {labValues.hemoglobin} g/dL</div>
-                <div>⚖️ BMI: {vitals.bmi}</div>
-              </div>
-              <div style={{ marginTop: '10px', fontSize: '0.85rem', color: '#fde047' }}>
-                Symptoms: {symptoms.join(', ') || 'None'}
+      {/* STEP 4: Review & AI Trigger */}
+      {currentStep === 4 && (
+        <GlassCard glow style={{ borderColor: 'rgba(0, 220, 230, 0.4)' }}>
+          <h3 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#FFFFFF', marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Zap size={20} color="#00DCE6" /> Step 4: Final Clinical Summary & AI Assessment
+          </h3>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ background: 'rgba(13, 21, 21, 0.6)', padding: '1rem', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+              <div style={{ fontSize: '0.75rem', color: '#798A8B', fontWeight: 700 }}>PATIENT</div>
+              <div style={{ fontSize: '1rem', fontWeight: 700, color: '#FFFFFF' }}>{selectedPatient?.name || 'Gita Devi'}</div>
+              <div style={{ fontSize: '0.8125rem', color: '#B9CACB' }}>{selectedPatient?.age || 48} yrs, {selectedPatient?.gender || 'Female'} | {selectedPatient?.village || 'Rampur'}</div>
+            </div>
+
+            <div style={{ background: 'rgba(13, 21, 21, 0.6)', padding: '1rem', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+              <div style={{ fontSize: '0.75rem', color: '#798A8B', fontWeight: 700 }}>VITALS SUMMARY</div>
+              <div className="font-mono" style={{ fontSize: '0.875rem', color: '#FFFFFF' }}>
+                BP: {vitals.systolic_bp}/{vitals.diastolic_bp} mmHg | HR: {vitals.heart_rate} bpm | SpO2: {vitals.spo2}%
               </div>
             </div>
 
-            <div style={{ marginBottom: '20px' }}>
-              <label className="form-label">{language === 'hi' ? 'ASHA कार्यकर्ता नोट्स' : 'ASHA Health Worker Observations'}</label>
-              <textarea
-                className="form-input"
-                rows={3}
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Patient complains of weakness during farm labor..."
-              />
+            <div style={{ background: 'rgba(13, 21, 21, 0.6)', padding: '1rem', borderRadius: '12px', border: '1px solid rgba(255, 255, 255, 0.05)' }}>
+              <div style={{ fontSize: '0.75rem', color: '#798A8B', fontWeight: 700 }}>LAB MARKERS</div>
+              <div className="font-mono" style={{ fontSize: '0.875rem', color: '#FFFFFF' }}>
+                FBS: {labValues.fasting_blood_sugar} mg/dL | Hb: {labValues.hemoglobin} g/dL
+              </div>
             </div>
+          </div>
 
-            <button
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem' }}>
+            <GlowButton variant="secondary" icon={<ArrowLeft size={18} />} onClick={() => setCurrentStep(3)}>
+              Back
+            </GlowButton>
+
+            <GlowButton
+              variant="cyan"
+              loading={loading}
               onClick={handleRunAssessment}
-              disabled={submitting}
-              className="btn-primary"
-              style={{ width: '100%', background: 'linear-gradient(135deg, #0d9488 0%, #3b82f6 100%)' }}
+              icon={<Zap size={20} />}
+              style={{ padding: '0.875rem 2rem', fontSize: '1rem' }}
             >
-              <Sparkles size={20} />
-              <span>
-                {submitting
-                  ? (language === 'hi' ? 'XGBoost मॉडल विश्लेषण कर रहा है...' : 'Evaluating 4 XGBoost Models...')
-                  : (language === 'hi' ? 'AI रोग जोखिम का विश्लेषण करें' : 'Run AI Explainable Risk Engine')}
-              </span>
-            </button>
+              Execute AI Risk Assessment
+            </GlowButton>
           </div>
-        )}
-
-        {/* Wizard Controls */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '24px', paddingTop: '16px', borderTop: '1px solid var(--border-color)' }}>
-          {step > 1 && (
-            <button onClick={() => setStep(step - 1)} className="btn-secondary">
-              <ArrowLeft size={16} />
-              <span>{language === 'hi' ? 'पिछला' : 'Previous'}</span>
-            </button>
-          )}
-
-          {step < 4 && (
-            <button onClick={() => setStep(step + 1)} className="btn-primary" style={{ marginLeft: 'auto' }}>
-              <span>{language === 'hi' ? 'आगे बढ़ें' : 'Next Step'}</span>
-              <ArrowRight size={16} />
-            </button>
-          )}
-        </div>
-      </div>
+        </GlassCard>
+      )}
     </div>
   );
 };

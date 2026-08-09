@@ -1,184 +1,315 @@
-import React, { useState } from 'react';
-import { User, Phone, MapPin, CheckCircle, ArrowLeft, ShieldAlert } from 'lucide-react';
-import { createPatient } from '../api';
+import React, { useState, useEffect } from 'react';
+import { UserPlus, Users, Search, Phone, MapPin, Calendar, Heart, Shield, PlusCircle, CheckCircle2 } from 'lucide-react';
+import { getPatients, createPatient } from '../api';
+import { GlassCard } from './ui/GlassCard';
+import { GlowButton } from './ui/GlowButton';
+import { GlassInput } from './ui/GlassInput';
+import { StatusBadge } from './ui/StatusBadge';
 
 interface PatientFormProps {
-  onSuccess: (patientId: string) => void;
-  onCancel: () => void;
-  language: 'en' | 'hi';
+  language: 'en' | 'hi' | 'bn';
+  onSelectPatient?: (patient: any) => void;
 }
 
-export const PatientForm: React.FC<PatientFormProps> = ({ onSuccess, onCancel, language }) => {
-  const [name, setName] = useState('');
-  const [age, setAge] = useState<number | ''>('');
-  const [sex, setSex] = useState<'MALE' | 'FEMALE' | 'OTHER'>('FEMALE');
-  const [village, setVillage] = useState('Rampur');
-  const [district, setDistrict] = useState('Varanasi');
-  const [phone, setPhone] = useState('');
-  const [emergencyContact, setEmergencyContact] = useState('');
-  const [consent, setConsent] = useState(true);
+export const PatientForm: React.FC<PatientFormProps> = ({
+  language,
+  onSelectPatient,
+}) => {
+  const [activeTab, setActiveTab] = useState<'register' | 'directory'>('directory');
+  const [patients, setPatients] = useState<any[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // New Patient Form State
+  const [formData, setFormData] = useState({
+    name: '',
+    age: '',
+    gender: 'Female',
+    village: 'Rampur',
+    phone: '',
+    abha_id: '',
+    emergency_contact: '',
+    pregnancy_trimester: '2nd Trimester (Week 18)',
+  });
+
+  useEffect(() => {
+    loadPatients();
+  }, []);
+
+  const loadPatients = async () => {
+    try {
+      const list = await getPatients();
+      setPatients(list);
+    } catch (e) {
+      console.error('Error fetching patients:', e);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!consent) {
-      alert('Patient consent is required before proceeding.');
-      return;
-    }
-    setLoading(true);
+    if (!formData.name || !formData.age) return;
 
+    setLoading(true);
     try {
       const created = await createPatient({
-        name,
-        age: Number(age),
-        sex,
-        village,
-        district,
-        phone,
-        emergency_contact: emergencyContact,
-        consent_given: consent,
+        ...formData,
+        age: Number(formData.age),
       });
-      onSuccess(created.id);
-    } catch (e) {
-      alert('Failed to register patient.');
+
+      setSuccessMsg(`Patient ${created.name} registered successfully!`);
+      loadPatients();
+      setFormData({
+        name: '',
+        age: '',
+        gender: 'Female',
+        village: 'Rampur',
+        phone: '',
+        abha_id: '',
+        emergency_contact: '',
+        pregnancy_trimester: '2nd Trimester (Week 18)',
+      });
+
+      setTimeout(() => {
+        setSuccessMsg('');
+        setActiveTab('directory');
+      }, 1500);
+    } catch (err) {
+      console.error('Error saving patient:', err);
     } finally {
       setLoading(false);
     }
   };
 
+  const filteredPatients = patients.filter(
+    (p) =>
+      p.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.id?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      p.village?.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
-    <div style={{ padding: '20px 16px', maxWidth: '600px', margin: '0 auto' }}>
-      <button onClick={onCancel} className="btn-secondary" style={{ marginBottom: '16px', padding: '8px 14px' }}>
-        <ArrowLeft size={16} />
-        <span>{language === 'hi' ? 'वापस जाएं' : 'Back'}</span>
-      </button>
+    <div style={{ maxWidth: '960px', margin: '0 auto', paddingBottom: '5rem' }}>
+      {/* Navigation Sub-Tabs */}
+      <div style={{ display: 'flex', gap: '1rem', marginBottom: '1.5rem' }}>
+        <GlowButton
+          variant={activeTab === 'directory' ? 'cyan' : 'secondary'}
+          icon={<Users size={18} />}
+          onClick={() => setActiveTab('directory')}
+        >
+          Patient Directory ({patients.length})
+        </GlowButton>
 
-      <div className="glass-card" style={{ padding: '24px' }}>
-        <h2 style={{ fontSize: '1.4rem', fontWeight: 800, marginBottom: '6px' }}>
-          {language === 'hi' ? 'नया रोगी पंजीकृत करें' : 'Register New Patient'}
-        </h2>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem', marginBottom: '20px' }}>
-          {language === 'hi' ? 'ग्रामीण स्वास्थ्य पहचान संख्या उत्पन्न होगी' : 'Creates unique offline/online ABHA-compatible ID.'}
-        </p>
-
-        <form onSubmit={handleSubmit}>
-          <div style={{ marginBottom: '16px' }}>
-            <label className="form-label">{language === 'hi' ? 'रोगी का नाम *' : 'Patient Full Name *'}</label>
-            <input
-              type="text"
-              required
-              className="form-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Sunita Devi"
-            />
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-            <div>
-              <label className="form-label">{language === 'hi' ? 'आयु (वर्ष) *' : 'Age (Years) *'}</label>
-              <input
-                type="number"
-                required
-                min={1}
-                max={120}
-                className="form-input"
-                value={age}
-                onChange={(e) => setAge(e.target.value === '' ? '' : Number(e.target.value))}
-                placeholder="45"
-              />
-            </div>
-            <div>
-              <label className="form-label">{language === 'hi' ? 'लिंग *' : 'Sex *'}</label>
-              <select
-                className="form-input"
-                value={sex}
-                onChange={(e: any) => setSex(e.target.value)}
-              >
-                <option value="FEMALE">{language === 'hi' ? 'महिला (Female)' : 'Female'}</option>
-                <option value="MALE">{language === 'hi' ? 'पुरुष (Male)' : 'Male'}</option>
-                <option value="OTHER">{language === 'hi' ? 'अन्य (Other)' : 'Other'}</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
-            <div>
-              <label className="form-label">{language === 'hi' ? 'गांव / स्थान *' : 'Village / Locality *'}</label>
-              <input
-                type="text"
-                required
-                className="form-input"
-                value={village}
-                onChange={(e) => setVillage(e.target.value)}
-                placeholder="Rampur"
-              />
-            </div>
-            <div>
-              <label className="form-label">{language === 'hi' ? 'जिला *' : 'District *'}</label>
-              <input
-                type="text"
-                required
-                className="form-input"
-                value={district}
-                onChange={(e) => setDistrict(e.target.value)}
-                placeholder="Varanasi"
-              />
-            </div>
-          </div>
-
-          <div style={{ marginBottom: '16px' }}>
-            <label className="form-label">{language === 'hi' ? 'फोन नंबर (वैकल्पिक)' : 'Phone Number (Optional)'}</label>
-            <input
-              type="tel"
-              className="form-input"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="9876543210"
-            />
-          </div>
-
-          <div style={{ marginBottom: '20px' }}>
-            <label className="form-label">{language === 'hi' ? 'आपातकालीन संपर्क' : 'Emergency Contact Phone'}</label>
-            <input
-              type="tel"
-              className="form-input"
-              value={emergencyContact}
-              onChange={(e) => setEmergencyContact(e.target.value)}
-              placeholder="9123456789"
-            />
-          </div>
-
-          {/* Patient Informed Consent */}
-          <div style={{
-            background: 'rgba(13,148,136,0.1)',
-            border: '1px solid rgba(13,148,136,0.3)',
-            padding: '14px',
-            borderRadius: '12px',
-            marginBottom: '24px',
-            fontSize: '0.85rem',
-          }}>
-            <label style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={consent}
-                onChange={(e) => setConsent(e.target.checked)}
-                style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: '#0d9488' }}
-              />
-              <span>
-                {language === 'hi'
-                  ? 'मरीज ने स्वास्थ्य डेटा संग्रह और AI आधारित स्क्रीनिंग के लिए अपनी स्पष्ट सहमति प्रदान की है।'
-                  : 'I confirm that the patient has given informed verbal/written consent for AI disease risk screening and health record creation.'}
-              </span>
-            </label>
-          </div>
-
-          <button type="submit" disabled={loading} className="btn-primary" style={{ width: '100%' }}>
-            <CheckCircle size={18} />
-            <span>{loading ? 'सहेजा जा रहा है...' : (language === 'hi' ? 'सहेजें और स्क्रीनिंग शुरू करें' : 'Save & Start Screening')}</span>
-          </button>
-        </form>
+        <GlowButton
+          variant={activeTab === 'register' ? 'cyan' : 'secondary'}
+          icon={<UserPlus size={18} />}
+          onClick={() => setActiveTab('register')}
+        >
+          Register New Patient
+        </GlowButton>
       </div>
+
+      {/* DIRECTORY TAB */}
+      {activeTab === 'directory' && (
+        <GlassCard>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '1rem' }}>
+            <div>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#FFFFFF' }}>
+                Rural Health Registry
+              </h3>
+              <p style={{ fontSize: '0.8125rem', color: '#B9CACB' }}>
+                Offline-synced patient records & ABHA identifiers
+              </p>
+            </div>
+
+            {/* Search Input */}
+            <div style={{ position: 'relative', width: '280px' }}>
+              <Search size={16} color="#798A8B" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                placeholder="Search patient name, ABHA or village..."
+                className="form-input"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                style={{ paddingLeft: '36px', height: '40px', fontSize: '0.8125rem' }}
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
+            {filteredPatients.map((p) => (
+              <div
+                key={p.id}
+                style={{
+                  background: 'rgba(13, 21, 21, 0.6)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)',
+                  borderRadius: '12px',
+                  padding: '1.25rem',
+                  transition: 'all 0.2s ease',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '0.75rem' }}>
+                    <div>
+                      <span className="font-mono" style={{ fontSize: '0.75rem', color: '#00F2FE', fontWeight: 700 }}>
+                        {p.id}
+                      </span>
+                      <h4 style={{ fontSize: '1.125rem', fontWeight: 700, color: '#FFFFFF' }}>
+                        {p.name}
+                      </h4>
+                    </div>
+                    <StatusBadge
+                      variant={p.last_risk === 'HIGH' ? 'high' : p.last_risk === 'MODERATE' ? 'warning' : 'normal'}
+                      label={p.last_risk ? `${p.last_risk} RISK` : 'NORMAL'}
+                    />
+                  </div>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.375rem', fontSize: '0.8125rem', color: '#B9CACB', marginBottom: '1rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                      <Calendar size={14} color="#798A8B" />
+                      <span>{p.age} years | {p.gender}</span>
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                      <MapPin size={14} color="#798A8B" />
+                      <span>{p.village}</span>
+                    </div>
+                    {p.phone && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.375rem' }}>
+                        <Phone size={14} color="#798A8B" />
+                        <span className="font-mono">{p.phone}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.05)', paddingTop: '0.875rem', display: 'flex', justifyContent: 'flex-end' }}>
+                  <GlowButton
+                    variant="secondary"
+                    style={{ padding: '6px 12px', fontSize: '0.75rem' }}
+                    onClick={() => {
+                      if (onSelectPatient) onSelectPatient(p);
+                    }}
+                  >
+                    Start AI Screening →
+                  </GlowButton>
+                </div>
+              </div>
+            ))}
+          </div>
+        </GlassCard>
+      )}
+
+      {/* REGISTER TAB */}
+      {activeTab === 'register' && (
+        <GlassCard>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#FFFFFF', marginBottom: '0.25rem' }}>
+            New Patient ABHA Registration
+          </h3>
+          <p style={{ fontSize: '0.8125rem', color: '#B9CACB', marginBottom: '1.5rem' }}>
+            Create digital health profile synced to offline database
+          </p>
+
+          {successMsg && (
+            <div style={{ background: 'rgba(78, 222, 128, 0.15)', border: '1px solid #4EDE80', color: '#4EDE80', padding: '0.875rem 1rem', borderRadius: '10px', fontSize: '0.875rem', fontWeight: 700, marginBottom: '1.25rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <CheckCircle2 size={18} /> {successMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+              <GlassInput
+                label="Full Name"
+                placeholder="e.g. Sunita Devi"
+                required
+                value={formData.name}
+                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              />
+
+              <GlassInput
+                label="Age (Years)"
+                type="number"
+                placeholder="e.g. 32"
+                required
+                fontMono
+                value={formData.age}
+                onChange={(e) => setFormData({ ...formData, age: e.target.value })}
+              />
+
+              <div>
+                <label className="form-label">Gender</label>
+                <select
+                  className="form-select"
+                  value={formData.gender}
+                  onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
+                >
+                  <option value="Female">Female</option>
+                  <option value="Male">Male</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+
+              <GlassInput
+                label="Village / Gram Panchayat"
+                placeholder="e.g. Rampur"
+                value={formData.village}
+                onChange={(e) => setFormData({ ...formData, village: e.target.value })}
+              />
+
+              <GlassInput
+                label="Phone Number"
+                placeholder="10-digit mobile"
+                fontMono
+                value={formData.phone}
+                onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              />
+
+              <GlassInput
+                label="ABHA Digital Health ID"
+                placeholder="14-digit ABHA number"
+                fontMono
+                value={formData.abha_id}
+                onChange={(e) => setFormData({ ...formData, abha_id: e.target.value })}
+              />
+
+              <GlassInput
+                label="Emergency Contact Phone"
+                placeholder="Family member number"
+                fontMono
+                value={formData.emergency_contact}
+                onChange={(e) => setFormData({ ...formData, emergency_contact: e.target.value })}
+              />
+
+              <div>
+                <label className="form-label">Pregnancy / Maternal Stage</label>
+                <select
+                  className="form-select"
+                  value={formData.pregnancy_trimester}
+                  onChange={(e) => setFormData({ ...formData, pregnancy_trimester: e.target.value })}
+                >
+                  <option value="Not Pregnant">Not Pregnant</option>
+                  <option value="1st Trimester (Week 1-12)">1st Trimester (Week 1-12)</option>
+                  <option value="2nd Trimester (Week 13-27)">2nd Trimester (Week 13-27)</option>
+                  <option value="3rd Trimester (Week 28-40)">3rd Trimester (Week 28-40)</option>
+                  <option value="Postpartum / Lactating">Postpartum / Lactating</option>
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
+              <GlowButton variant="secondary" type="button" onClick={() => setActiveTab('directory')}>
+                Cancel
+              </GlowButton>
+
+              <GlowButton variant="cyan" type="submit" loading={loading} icon={<PlusCircle size={18} />}>
+                Register & Save Patient
+              </GlowButton>
+            </div>
+          </form>
+        </GlassCard>
+      )}
     </div>
   );
 };

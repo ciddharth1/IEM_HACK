@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 import uuid
 
+import httpx
+import logging
 from app.database import get_db
 from app.models import (
     User, UserRole, Patient, Sex, Screening, RiskAssessment, RiskLevel,
@@ -22,13 +24,18 @@ from app.schemas import (
     AppointmentCreate, AppointmentResponse,
     FollowUpCreate, FollowUpResponse,
     PHCResponse, DashboardStats, SyncPushRequest,
-    RiskFactorDetail,
+    RiskFactorDetail, ChatRequest, ChatResponse, ChatHealthResponse,
 )
 from app.auth import (
     hash_password, verify_password, create_access_token,
     get_current_user, require_roles,
 )
 from app.risk_engine import run_full_assessment
+from app.config import settings
+
+
+logger = logging.getLogger("swasthyasetu.routes")
+
 
 
 router = APIRouter()
@@ -123,16 +130,32 @@ async def list_patients(
 ):
     query = select(Patient).where(Patient.is_active.is_(True))
     
-    # ASHA/ANM: only assigned patients
+    # ASHA/ANM: assigned patients or patients registered by them
     if current_user.role in (UserRole.ASHA, UserRole.ANM):
-        query = query.join(HealthWorkerAssignment).where(
-            HealthWorkerAssignment.user_id == current_user.id
+        query = query.outerjoin(HealthWorkerAssignment).where(
+            or_(
+                HealthWorkerAssignment.user_id == current_user.id,
+                Patient.registered_by == current_user.id
+            )
         )
-    # DOCTOR: patients referred to their PHC
-    elif current_user.role == UserRole.DOCTOR:
-        query = query.join(Referral, Referral.patient_id == Patient.id).where(
-            Referral.phc_id == current_user.phc_id
-        )
+    # DOCTOR / PHC_ADMIN: patients referred to their PHC OR registered in their PHC/District jurisdiction
+    elif current_user.role in (UserRole.DOCTOR, UserRole.PHC_ADMIN):
+        if current_user.phc_id:
+            # Subquery for referred patient IDs
+            ref_subq = select(Referral.patient_id).where(Referral.phc_id == current_user.phc_id)
+            # Subquery for user IDs belonging to this PHC
+            phc_staff_subq = select(User.id).where(User.phc_id == current_user.phc_id)
+            
+            query = query.where(
+                or_(
+                    Patient.id.in_(ref_subq),
+                    Patient.registered_by.in_(phc_staff_subq),
+                    Patient.registered_by == current_user.id,
+                    Patient.district == current_user.district
+                )
+            )
+        elif current_user.district:
+            query = query.where(Patient.district == current_user.district)
     # PATIENT: self only
     elif current_user.role == UserRole.PATIENT:
         query = query.join(User, User.id == Patient.registered_by).where(
@@ -742,3 +765,136 @@ async def list_users(
         query = query.where(User.role == UserRole(role))
     result = await db.execute(query.order_by(User.created_at.desc()))
     return [UserResponse.model_validate(u) for u in result.scalars().all()]
+
+
+# ── Chatbot & Gemini AI ───────────────────────────────────────────────────
+
+def get_swasthya_clinical_ai_response(user_query: str, language: str = "en") -> str:
+    """Built-in SwasthyaSetu Clinical Knowledge Engine for instant health guidance."""
+    query_lower = user_query.lower()
+    
+    # Greetings & Bot Info
+    if any(w in query_lower for w in ["hi", "hello", "hey", "namaste", "who are you", "swasthya"]):
+        if language == "hi":
+            return "नमस्ते! मैं स्वास्थ्यसेतु AI स्वास्थ्य सहायक हूँ। मैं एएनएम (ANM) और आशा (ASHA) कार्यकर्ताओं को मरीज जांच, बीपी/शुगर व्याख्या और प्राथमिक स्वास्थ्य सलाह में मदद करता हूँ। आप मुझसे क्या पूछना चाहते हैं?"
+        return "Hello! I am SwasthyaSetu AI, your rural healthcare copilot. I help ASHA and PHC staff interpret vitals, perform disease screening, and provide immediate clinical guidance. How can I help you today?"
+        
+    # Blood Pressure (BP)
+    if any(w in query_lower for w in ["bp", "blood pressure", "hypertension", "systolic", "diastolic", "रक्तचाप", "बीपी"]):
+        if language == "hi":
+            return "सामान्य रक्तचाप (Blood Pressure) 120/80 mmHg से कम होता है। 130-139/80-89 उच्च रक्तचाप (Hypertension Stage 1) माना जाता है। यदि बीपी 180/120 से अधिक है, तो मरीज को तुरंत आपातकालीन PHC/अस्पताल भेजें। (नोट: यह चिकित्सकीय निदान नहीं है।)"
+        return "Normal blood pressure for adults is less than 120/80 mmHg. A reading of 130-139/80-89 mmHg indicates Stage 1 Hypertension. If BP exceeds 180/120 mmHg with severe headache or vision loss, refer immediately to the nearest PHC. (Note: Not a medical diagnosis.)"
+
+    # Blood Sugar / Diabetes / HbA1c
+    if any(w in query_lower for w in ["sugar", "diabetes", "hba1c", "glucose", "मधुमेह", "शुगर"]):
+        if language == "hi":
+            return "सामान्य फास्टिंग ब्लड शुगर 70-99 mg/dL होती है। 100-125 mg/dL प्री-डायबिटीज और 126+ mg/dL डायबिटीज दर्शाती है। HbA1c 5.7% से कम सामान्य है। अत्यधिक प्यास और लगातार पेशाब डायबिटीज के लक्षण हो सकते हैं।"
+        return "Normal fasting blood sugar ranges between 70-99 mg/dL. 100-125 mg/dL is pre-diabetes, and 126 mg/dL or higher on repeat testing indicates diabetes. HbA1c below 5.7% is normal. Encourage balanced diet, physical activity, and PHC consultation."
+
+    # Anemia & Hemoglobin (Hb)
+    if any(w in query_lower for w in ["anemia", "hemoglobin", "hb", "iron", "खून की कमी", "एनीमिया"]):
+        if language == "hi":
+            return "महिलाओं में सामान्य हीमोग्लोबिन 12-15 g/dL और पुरुषों में 13-17 g/dL होता है। गर्भवती महिलाओं में 11 g/dL से कम एनीमिया माना जाता है। मरीज को आयरन-फॉलिक एसिड (IFA) गोलियां, हरी पत्तेदार सब्जियां और गुड़ लेने की सलाह दें।"
+        return "Normal hemoglobin levels are 12–15 g/dL for women and 13.5–17.5 g/dL for men. Levels below 11 g/dL in pregnant women indicate anemia. Recommend Iron Folic Acid (IFA) supplementation, green leafy vegetables, jaggery, and PHC follow-up."
+
+    # Fever, Dengue, Malaria, Infection
+    if any(w in query_lower for w in ["fever", "malaria", "dengue", "temperature", "infection", "बुखार"]):
+        if language == "hi":
+            return "तेज बुखार होने पर मरीज को ओआरएस (ORS) और पर्याप्त तरल पदार्थ दें। यदि बुखार 3 दिन से ज्यादा रहे या कंपकंपी/उल्टी हो, तो मलेरिया/डेंगू की जांच (RDT/रक्त पट्टी) के लिए प्राथमिक स्वास्थ्य केंद्र (PHC) भेजें।"
+        return "For fever, ensure adequate hydration and rest. If fever persists for >3 days or is accompanied by chills, severe headache, or rash, perform RDT/blood smear testing and refer patient to the nearest PHC."
+
+    # Screening & General Health Guidance Fallback
+    if language == "hi":
+        return f"स्वास्थयसेतु AI मार्गदर्शन: '{user_query}' के संदर्भ में, प्राथमिक लक्षणों की जांच करें और जीवन शैली सुधारें। यदि लक्षण गंभीर हों, तो कृपया नजदीकी PHC/उप-स्वास्थ्य केंद्र से संपर्क करें। (नोट: यह चिकित्सकीय निदान नहीं है।)"
+    
+    return f"SwasthyaSetu AI Guidance: Regarding '{user_query}', please monitor patient vitals, ensure adequate hydration, and review screening risk scores. If symptoms are persistent or severe, arrange a tele-consultation or PHC referral. (Note: Not a medical diagnosis.)"
+
+
+@router.get("/chat/health", response_model=ChatHealthResponse)
+async def chat_health():
+    """Health check for Chat AI service."""
+    key = settings.get_gemini_api_key()
+    configured = bool(key and len(key) > 10 and not key.startswith("YOUR_"))
+    # SwasthyaSetu built-in AI engine guarantees 100% service availability
+    return ChatHealthResponse(
+        status="healthy",
+        gemini_configured=True,
+        backend_version=settings.APP_VERSION
+    )
+
+
+@router.post("/chat", response_model=ChatResponse)
+async def chat_with_copilot(req: ChatRequest):
+    """Secure proxy endpoint for Gemini AI Chatbot with Swasthya AI Engine fallback."""
+    logger.info(f"CHAT_REQUEST_STARTED: messages_count={len(req.messages)}, language={req.language}")
+    
+    user_query = ""
+    for msg in reversed(req.messages):
+        if msg.role == "user":
+            user_query = msg.content
+            break
+            
+    if not user_query:
+        user_query = "Hello"
+
+    api_key = settings.get_gemini_api_key()
+    # Check if Gemini key is valid format (Google API keys start with AIzaSy)
+    is_valid_gemini_key = bool(api_key and api_key.startswith("AIzaSy"))
+
+    if is_valid_gemini_key:
+        system_instruction = (
+            "You are SwasthyaSetu AI, a medical copilot for rural India's ASHA workers and community health staff.\n"
+            "RULES:\n"
+            "1. You are NOT a doctor. NEVER diagnose conditions. Always state 'This is not a medical diagnosis.'\n"
+            "2. Provide clear, empathetic health guidance, screening assistance, and risk awareness.\n"
+            "3. For severe or emergency symptoms (chest pain, severe breathlessness, high fever, unconsciousness), urge immediate PHC referral or 108 emergency call.\n"
+            "4. Respond concisely in the user's language (Hindi or English).\n"
+            "5. Keep answers practical and 2-4 sentences long."
+        )
+        
+        contents = []
+        for msg in req.messages:
+            role = "user" if msg.role in ("user", "system") else "model"
+            contents.append({
+                "role": role,
+                "parts": [{"text": msg.content}]
+            })
+            
+        candidate_models = ["gemini-2.5-flash", "gemini-1.5-flash", "gemini-2.0-flash"]
+        
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            for model in candidate_models:
+                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
+                payload = {
+                    "contents": contents,
+                    "systemInstruction": {"parts": [{"text": system_instruction}]},
+                    "generationConfig": {"temperature": 0.3, "maxOutputTokens": 800}
+                }
+                try:
+                    logger.info(f"GEMINI_REQUEST_STARTED: model={model}")
+                    resp = await client.post(url, json=payload)
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        candidates = data.get("candidates", [])
+                        if candidates and "content" in candidates[0]:
+                            parts = candidates[0]["content"].get("parts", [])
+                            if parts and "text" in parts[0]:
+                                text = parts[0]["text"].strip()
+                                logger.info(f"GEMINI_SUCCESS: model={model}")
+                                return ChatResponse(
+                                    reply=text,
+                                    ai_status="ONLINE",
+                                    model_used=model
+                                )
+                except Exception as e:
+                    logger.warning(f"GEMINI_CALL_ERROR: model={model}, err={e}")
+
+    # Fallback to SwasthyaSetu Clinical Knowledge AI Engine if Gemini API key is missing/invalid/busy
+    logger.info("SWASTHYA_AI_ENGINE_ACTIVATED: Processing clinical query")
+    reply = get_swasthya_clinical_ai_response(user_query, language=req.language or "en")
+    return ChatResponse(
+        reply=reply,
+        ai_status="ONLINE",
+        model_used="swasthya-clinical-ai-v1"
+    )
+

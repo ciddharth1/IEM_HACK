@@ -21,8 +21,20 @@ class Settings(BaseSettings):
     # Rate limiting
     RATE_LIMIT: str = "60/minute"
 
+    # Gemini AI API
+    GEMINI_API_KEY: str = ""  # Set via GEMINI_API_KEY env var or .env file
+    VITE_GEMINI_API_KEY: Optional[str] = None
+
+    def get_gemini_api_key(self) -> str:
+        """Returns the active Gemini API key from environment."""
+        import os
+        key = os.getenv("GEMINI_API_KEY") or os.getenv("VITE_GEMINI_API_KEY") or self.GEMINI_API_KEY
+        return key.strip() if key else ""
+
     class Config:
         env_file = ".env"
         case_sensitive = True
+        extra = "ignore"
 
 settings = Settings()
+

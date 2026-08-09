@@ -326,6 +326,31 @@ class SyncPullResponse(BaseModel):
     last_sync: datetime
 
 
+# ── Chat & Gemini AI ──────────────────────────────────────────────────────
+
+class ChatMessageItem(BaseModel):
+    role: str  # user, assistant, system, model
+    content: str
+    attachmentUrl: Optional[str] = None
+
+class ChatRequest(BaseModel):
+    messages: list[ChatMessageItem]
+    language: str = "en"
+    patient_id: Optional[str] = None
+
+class ChatResponse(BaseModel):
+    reply: str
+    ai_status: str  # ONLINE, AI_UNAVAILABLE, AI_ERROR, AI_RATE_LIMIT, AI_TIMEOUT
+    model_used: Optional[str] = None
+    error_detail: Optional[str] = None
+
+class ChatHealthResponse(BaseModel):
+    status: str = "healthy"
+    gemini_configured: bool = False
+    backend_version: str = "1.0.0"
+
+
 # Rebuild forward references
 TokenResponse.model_rebuild()
 ScreeningResponse.model_rebuild()
+
